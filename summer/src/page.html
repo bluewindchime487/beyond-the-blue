@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#155367">
+<meta name="description" content="坐海上列车，涉水穿过鸟居，追着花鲸，从长夏的一端走到另一端。离线实时 3D 漫游。">
+<title>盛夏洄游 · Tides of Summer</title>
+<style>/*DISPLAY*/</style>
+</head>
+<body>
+<canvas id="frame" tabindex="0" aria-label="盛夏洄游 · 第一人称场景"></canvas>
+<div id="loader" role="status">
+ <svg viewBox="0 0 230 110" width="211" aria-hidden="true"><g id="whaleMark" fill="currentColor">
+  <path d="M26 58Q59 76 95 42C137 2 218 23 209 56C200 90 113 88 77 77C49 70 38 61 26 58M171 48a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0" fill-rule="evenodd"/>
+  <path d="M44 64Q35 32 5 37Q13 47 24 51Q4 60 3 74Q25 71 31 57M135 70Q122 99 78 98Q94 78 107 68"/>
+  <path d="M45 69Q24 78 15 85M197 78Q229 67 226 43M193 23Q165 6 117 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M63 22l2.6 9 8.4 2-8.4 2.4-2.6 8.7-2-8.7-8.5-2.4 8.5-2zM92 13l1.9 5.6 6.1 2-6.1 1.7-1.9 6-2.1-6-6-1.7 6-2z"/>
+ </g></svg>
+ <h1>盛夏洄游</h1>
+ <div class="loadline"><i></i></div><div id="loading">等候第一声蝉鸣</div>
+</div>
+<div id="shade"></div><div id="curtain"></div>
+<div id="hud"><div id="centreAim"></div>
+ <div id="identity">
+   <div id="titleName">盛夏洄游<span>夏</span></div>
+   <div class="latin" lang="en">TIDES OF SUMMER</div>
+ </div>
+ <div id="tools" class="glass">
+  <button id="flyBtn" aria-label="自由飞行" title="自由飞行  V"><i data-icon="soar"></i></button>
+  <button id="timeBtn" aria-label="时光与天气" title="时光与天气  T"><i data-icon="sun"></i><span id="dayName">晴昼</span></button><em></em>
+  <button id="audioBtn" aria-label="音乐与环境声" title="声音  B"><i data-icon="wave"></i></button>
+  <button id="photoBtn" aria-label="保存明信片" title="保存明信片  P"><i data-icon="camera"></i></button>
+  <button id="helpBtn" aria-label="操作与画质" title="操作与画质  ?"><i data-icon="settings"></i></button>
+ </div>
+ <div id="now"><span id="area">汐见岛</span><i></i><span id="place">花信坡</span></div>
+ <button id="mapBtn" class="glass dock" title="旅行地图  M" aria-label="旅行地图"><i data-icon="map"></i><span>旅行地图</span><kbd>M</kbd></button>
+ <button id="bookBtn" class="glass dock" title="夏日回声  J" aria-label="夏日回声"><i data-icon="stamp"></i><span>夏日回声</span><span id="count"></span></button>
+ <div id="bottom">
+  <div id="sign"></div>
+  <div id="actions"></div>
+  <div id="guide"></div>
+ </div>
+ <div id="hint" aria-live="polite"></div>
+ <div id="poem" aria-live="polite"><div id="stampName"></div><p></p></div>
+ <div id="vending"></div><div id="notes"></div>
+ <div id="lensView"></div>
+ <div id="pad" aria-label="移动摇杆"><i></i><div id="nub"></div></div>
+ <div id="mobileTools">
+    <button id="rise" data-icon="up" aria-label="上浮"></button>
+    <button id="sink" data-icon="down" aria-label="下潜"></button>
+    <button id="jump" aria-label="跳跃" data-icon="jump"></button>
+    <button id="jog" data-icon="run" aria-label="奔跑"></button>
+ </div>
+</div>
+<button id="showUI" aria-label="显示界面" data-icon="eye"></button>
+<section id="floatMenu" class="paper" hidden></section>
+<div id="overlay" hidden>
+ <section id="panel" class="paper" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+  <div class="panelhead"><div><div id="panelEn"></div><h2 id="panelTitle"></h2></div><button data-close aria-label="关闭" data-icon="x"></button></div>
+  <div id="content"></div>
+ </section>
+</div>
+<div id="quote"><span>生如夏花般绚烂。</span><span>你我都是。</span></div>
+<div id="flash"></div>
+<div id="error" hidden><h2>旅途暂时停下了</h2><p></p><button id="retry" onclick="location.reload()">重新出发</button></div>
+<!--BUNDLE-->
+</body></html>

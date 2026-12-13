@@ -1,5 +1,9 @@
 # Beyond the Blue ｜ 向着更远的地方
 
+**新作 [盛夏洄游 ｜ Tides of Summer](https://bluewindchime487.github.io/beyond-the-blue/summer/)**
+这一次，可以走下列车。去花信坡看鲸，穿过长夏隧道，入夜后到海边看花火。支持电脑与手机。
+[操作与源码](summer/)　·　[保存新作离线版](https://github.com/bluewindchime487/beyond-the-blue/raw/refs/heads/main/summer/index.html)
+
 [开始海上旅行](https://bluewindchime487.github.io/beyond-the-blue/)　·　[观看 46 秒预览](https://bluewindchime487.github.io/beyond-the-blue/media/preview.mp4)　·　[下载离线版 HTML](https://github.com/bluewindchime487/beyond-the-blue/raw/refs/heads/main/index.html)
 
 [![晴屿桥的列车、蓝岬号的窗边与海上夕阳](media/evergreen.jpg)](https://bluewindchime487.github.io/beyond-the-blue/)

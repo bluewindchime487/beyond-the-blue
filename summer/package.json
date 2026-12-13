@@ -1,0 +1,23 @@
+{
+  "name": "tides-of-summer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "盛夏洄游 · A first-person journey through a living summer archipelago",
+  "scripts": {
+    "build": "node build.cjs --out=index.html",
+    "test": "npm run build && node qa/accept.cjs",
+    "test:touch": "node qa/thumbs.cjs",
+    "test:journey": "node qa/discover.cjs",
+    "test:wind": "node qa/cold.cjs",
+    "test:camera": "node qa/camera.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "playwright": "^1.62.1",
+    "three": "^0.160.1"
+  }
+}
