@@ -228,7 +228,7 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
    if(s.time-s.twirlAt<7.14){note('它正迎风翻身。',1.54);return}
    if(s.whaleSolar>1.128&&s.whaleSolar<1.51){note('花瓣随风而去，星星正从海里醒来。');return}
    s.twirlAt=s.time;actionFocus=null;drifting=false;
-   event('wings');cue('roll');note('再近一点，看它迎着风翻过身来。');
+   event('wings');cue('roll');if(prefs.tips)note('再近一点，看它迎着风翻过身来。');
  }
  function scatter(u=.5,v=.31){
    if(Number.isFinite(s.finaleTime)||s.time-s.dialFire<.41)return;

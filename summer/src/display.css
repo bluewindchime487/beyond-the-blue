@@ -17,7 +17,13 @@ body{user-select:none;-webkit-user-select:none}button,select{font:inherit;color:
 #curtain{background:#123952;opacity:0;z-index:1;transition:opacity .65s ease-out}
 #flash{opacity:0;background:#fff;z-index:16;transition:opacity .63s}
 #hud{z-index:2;opacity:0;transition:opacity .64s}
-.ready #hud{opacity:1}#hud button{pointer-events:auto}
+.ready #hud,.priming #hud{opacity:1}
+.priming #hud,.priming #loader{transition:none}
+#loader{will-change:opacity}
+@media(pointer:fine){
+  #identity,#now,#tools,#mapBtn,#bookBtn,#bottom,#centreAim,#hint,#poem{will-change:opacity,transform}
+}
+#hud button{pointer-events:auto}
 .glass{display:flex;align-items:center;background:linear-gradient(117deg,#0d364884,#102d3c59);border:1px solid #fbffff66;box-shadow:0 3px 22px #0317380f,inset 0 0 .5px #ffffff7a;backdrop-filter:blur(19px) saturate(126%);border-radius:99px}
 #identity,#tools,#now,#mapBtn,#bookBtn,#bottom,#hint,#poem,#vending,#mobileTools,#pad,#showUI{position:absolute}
 #identity{left:var(--margin);top:calc(23px + env(safe-area-inset-top));color:#fffdf4;text-shadow:0 2px 15px #09274c69;transition:opacity .55s,transform .62s var(--e)}

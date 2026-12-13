@@ -252,7 +252,7 @@ export function canopy(parent,sites,u){
    prior.copy(p);priorRot.copy(s.camera.quaternion);prevQ=q;prevFov=s.camera.fov;
    for(const t of stands){
      const d=t.g.boundingSphere.distanceToPoint(p),n=t.g.index.count;
-     const limit=s.fast?(d>79?6:d>41?15:d>18?24:39):q===0?45:n;
+     const limit=s.cpu?(d>40?3:d>14?6:15):s.fast?(d>79?6:d>41?15:d>18?24:39):q===0?45:n;
      t.g.setDrawRange(0,Math.min(limit*3,n));
    }
    span.set([1.27,2.26,3.27,3.78][q],[1.09,1.99,2.78,3.34][q]*limit(58/s.camera.fov,.87,1.32));

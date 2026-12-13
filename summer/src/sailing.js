@@ -109,6 +109,9 @@ function skiff(scene){
     const race=s.mode==='sail'&&pos;
     group.visible=race||Math.hypot(s.camera.position.x-startX,s.camera.position.z-startZ)<148;
     if(!group.visible)return;
+    const rigging=race||!s.cpu||Math.hypot(s.camera.position.x-startX,s.camera.position.z-startZ)<22;
+    W.visible=compass.visible=rigging;
+    for(const k of ['fittings','mat','seam'])if(parts[k])parts[k].visible=!!rigging;
     if(race)apply(pos);
     else{
      group.position.set(startX,.071*sin(2.16*s.time),startZ);

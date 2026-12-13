@@ -16,7 +16,7 @@ export function makePilot(scene,ctx={}){
   const group=new T.Group();
   group.name='Pilot • the migrating humpback';group.visible=false;
   scene.add(group);
-  let rig;
+  const rig=prepare();
   function prepare(){
     const sea=scene.getObjectByName('Sea • moving shallows')?.material?.uniforms;
     const values={
@@ -39,7 +39,6 @@ export function makePilot(scene,ctx={}){
       if(previous>=0){previous=-1;rig?.trail.reset();rig?.splash.reset()}
       return;
     }
-    rig??=prepare();
     const {u,guide,trail}=rig;
     const delta=p.clock-previous;
     if(previous<0 || delta<0)wait=p.waiting?1:0;

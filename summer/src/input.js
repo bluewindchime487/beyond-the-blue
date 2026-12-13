@@ -64,6 +64,7 @@ export function wireInput(app,nav,ui,prefs,sound){
  };
  const mutable=new Set('KeyW KeyA KeyS KeyD ArrowUp ArrowDown ArrowLeft ArrowRight Space ControlLeft ControlRight ShiftLeft ShiftRight KeyC KeyF'.split(' '));
  function keyDown(e){
+   if(!body.classList.contains('ready'))return;
    const key=e.code;
    if(key==='Escape'){
      if(!ui.controlsFree()){ui.close();e.preventDefault();return}

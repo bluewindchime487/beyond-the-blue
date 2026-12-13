@@ -115,10 +115,11 @@ export class Batch{
 }
 export class Region{
  constructor(scene){this.scene=scene;this.items=[]}
- add(obj,max=1e5,min=-1,reflect=true){
+ add(obj,max=1e5,min=-1,reflect=true,profile=null){
   if(!obj)return;let b=new T.Box3().setFromObject(obj),p=b.getCenter(V()),r=p.distanceTo(b.max);
   if(!reflect)layerTree(obj,1);
-  const low=obj.userData.lowIndex,item={obj,p,r,max,min};
+  const low=obj.userData.lowIndex,item={obj,p,r,max,min,profile};
+  if(profile){profile.box=b;profile.full=obj.geometry}
   if(low?.length&&obj.geometry.index&&low.length<obj.geometry.index.count){
     const near=obj.geometry,far=new T.BufferGeometry();
     for(const [k,v] of Object.entries(near.attributes))far.setAttribute(k,v);
@@ -132,11 +133,18 @@ export class Region{
  }
  update(cam,state){
   const zoom=Math.max(1,63/cam.fov);
-  for(const {obj,p,r,max,min,tier} of this.items){
+  for(const {obj,p,r,max,min,tier,profile} of this.items){
    const d=cam.position.distanceTo(p)-r;
    obj.visible=d<max&&(min<0||d>=min);
+   if(profile&&obj.visible){
+     const reach=state?.cpu?profile.cpu:state?.fast?profile.auto:Infinity;
+     const limit=reach*zoom-(obj.geometry===profile.far||profile.hidden?1.2:0);
+     const far=profile.box.distanceToPoint(cam.position)>limit;
+     if(profile.far)obj.geometry=far?profile.far:profile.full;
+     else{profile.hidden=far;obj.visible=!far}
+   }
    if(tier&&obj.visible){
-    const near=tier.range*zoom-(obj.geometry===tier.far?1:0);
+    const near=state?.cpu?-1:tier.range*zoom-(obj.geometry===tier.far?1:0);
     obj.geometry=state?.fast&&tier.box.distanceToPoint(cam.position)>near?tier.far:tier.near;
    }
   }

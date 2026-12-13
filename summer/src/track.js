@@ -117,14 +117,24 @@ export function buildBridge(scene,region,line,ground) {
  let stretch;
  const sleepers=[0x69534a,0x786254,0x544c48,0x68524d,0x644b43];
  for(let c=0;c<count;c+=4){
-  const a=new Batch(),b=new Batch(),h=new Batch();
+  const a=new Batch(),b=new Batch(),h=new Batch(),coast=new Batch();
   for(let j=c;j<Math.min(c+4,count);j++){
    let s=pier(j),pos=frame(s),start=s-gap*.5;
    const x=pos.r,z=pos.f,v=pos.v;
    function box(offset,y,w,H,len,color,ao=1){a.box(v(offset,y),w,H,len,color,x,UP,z,ao)}
    // Bell foot, tide stain, shaft, salt band and hammerhead.
    let floor=ground.height(pos.p.x,pos.p.z);
+   // Match every span endpoint along the same track spline. At long range
+   // the truss outline and thin pale deck matter more than its fasteners.
+   ribbon(coast,line,start,gap,3.23,-1.48,-.54,0x417583,0,4,.72);
+   ribbon(coast,line,start,gap,3.96,-.61,-.36,salt,0,4,.65);
+   ribbon(coast,line,start,gap,3.24,-.36,-.246,0x716d66,0,4);
+   for(const dir of [-1,1])ribbon(coast,line,start,gap,.129,-.244,.00,0x9aa7a6,.716*dir,4);
    if(floor<RAIL-1.85){
+    if(floor<.4)coast.pole(v(0,-RAIL-1.1),v(0,-RAIL+.51),1.86,1.65,0x719890,9,true,.57);
+    coast.pole(v(0,-RAIL+.42),v(0,-2.47),1.28,.97,0xb5bdaf,10,false,.72);
+    coast.box(v(0,-1.84),4.15,.68,1.61,0xb6bdaf,x,UP,z,.71);
+    coast.box(v(0,-2.39),2.12,.69,1.44,smoke,x,UP,z,.71);
     if(floor<.4){
      a.pole(v(0,-RAIL-1.1),v(0,-RAIL+.28),1.86,1.72,0x507a7c,32,false,.48);
      a.pole(v(0,-RAIL+.28),v(0,-RAIL+.51),1.72,1.65,0x94b4aa,32,true,.72);
@@ -208,6 +218,8 @@ export function buildBridge(scene,region,line,ground) {
    if(poles(s)){
     const o=pos.v(2.33,-.38),hi=5.35+.53*random(),t=pos.v(2.33,5.65);
     a.pole(o,t,.118,.076,0x705751,7);
+    coast.pole(o,t,.118,.076,0x705751,4);
+    coast.box(v(2.33,5.2),1.44,.09,.16,0x4f514f,x,UP,z);
     box(2.13,-.51,1.12,.24,1.12,smoke);
     box(2.33,5.2,1.44,.09,.16,0x4f514f);
     const next=poles(s+gap)?frame(s+gap):null;
@@ -222,9 +234,9 @@ export function buildBridge(scene,region,line,ground) {
     }
    }
   }
-  region.add(a.send(scene,fabric),1550);
-  region.add(b.send(scene,fine,true,true),182,-1,false);
-  region.add(h.send(scene,twoside,false,true),44,-1,false);
+  region.add(a.send(scene,fabric),1550,-1,true,{far:coast.geo(),cpu:26,auto:128});
+  region.add(b.send(scene,fine,true,true),182,-1,false,{cpu:17,auto:102});
+  region.add(h.send(scene,twoside,false,true),44,-1,false,{cpu:6,auto:30});
  }
  for(const mesh of telephone.children){
    mesh.name='Bridge · telephone pair';

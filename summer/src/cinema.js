@@ -120,11 +120,11 @@ export function createCinema(renderer,camera,scene,sea){
     const change=s.force||!s.reflection||Math.abs(priorLens-camera.fov)>2.4||turn>.00046||eye.distanceToSquared(refPos)>3.8;
     const elapsed=s.time-lastReflection;
     const mirrorDue=!s.fast||s.force||!s.reflection||elapsed>.048||turn>.0062;
-    const reflected=!inHall&&mirrorDue&&(change||elapsed>=mirrorStep);
+    const reflected=!s.cpu&&!inHall&&mirrorDue&&(change||elapsed>=mirrorStep);
     if(reflected){
       reflect(s);lastReflection=s.time;refPos.copy(eye);refDir.copy(camera.quaternion);priorLens=camera.fov;
     }
-    const floorDue=floor?.visible&&(s.force||s.time-lastVault>=[.115,.051,.029,0][q]);
+    const floorDue=!s.cpu&&floor?.visible&&(s.force||s.time-lastVault>=[.115,.051,.029,0][q]);
     if(floorDue){
       reflect(s,floor);lastVault=s.time;
     }
@@ -135,7 +135,7 @@ export function createCinema(renderer,camera,scene,sea){
     const shPeriod=s.fast?(busy?.121:.286):busy?[.077,.045,.026,0][q]:[.193,.111,.052,.023][q];
     const age=s.time-lastShadow;
     const budget=!s.fast||(!reflected&&!floorDue)||age>=shPeriod*1.5;
-    const update=s.force||!s.cascade?.map||budget&&(age>=shPeriod||shPos.distanceToSquared(eye)>4||shDir.distanceToSquared(s.sun)>(s.fast?.00031:.000037));
+    const update=!s.cpu&&(s.force||!s.cascade?.map||budget&&(age>=shPeriod||shPos.distanceToSquared(eye)>4||shDir.distanceToSquared(s.sun)>(s.fast?.00031:.000037)));
     renderer.shadowMap.autoUpdate=update;
     if(update){shPos.copy(eye);shDir.copy(s.sun);lastShadow=s.time}
   }

@@ -82,7 +82,7 @@ function fillGroups(scene,ctx,group,geometry,materials,animated){
    o.receiveShadow=!isBulb;
    for(let j=0;j<list.length;j++)o.setMatrixAt(j,list[j]);
    o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();scene.add(o);
-   ctx.region.add(o,isBird?46:detailed?43:164,-1,false);
+   ctx.region.add(o,isBird?46:detailed?43:164,-1,false,{cpu:isBird||detailed?10:36,auto:Infinity});
    if(isBird){
      o.instanceMatrix.setUsage(T.DynamicDrawUsage);
      animated.push({o,list});

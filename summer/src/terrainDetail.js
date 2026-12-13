@@ -6,6 +6,7 @@ import {chooseLevel,lensScale,reindex} from './passageDetail.js';
 // patch keeps every sample along a fine neighbour and along the chunk edge.
 // This avoids T-junctions even when adjoining chunks change level separately.
 function terrainIndex(g,n,m,step,error){
+  const broad=error>.25;
   const src=g.index.array;
   const xyz=g.attributes.position.array,uv=g.attributes.uv.array;
   const cols=Math.ceil((n-1)/step),rows=Math.ceil((m-1)/step);
@@ -22,6 +23,7 @@ function terrainIndex(g,n,m,step,error){
       const edge=x<z?b:d;
       const h=xyz[a*3+1]*u+xyz[c*3+1]*v+xyz[edge*3+1]*w;
       if(Math.abs(h-xyz[k*3+1])>error)return false;
+      if(broad)continue;
       const dist=uv[2*a]*u+uv[2*c]*v+uv[2*edge]*w;
       if(Math.min(dist,uv[2*k])<1.63&&Math.abs(dist-uv[2*k])>.11*step)return false;
       const slope=uv[2*a+1]*u+uv[2*c+1]*v+uv[2*edge+1]*w;
@@ -151,14 +153,14 @@ export function terrainDetail(){
     update(s){
       if(!s.fast&&!active)return;
       active=!!s.fast;
-      const scale=active?lensScale(s):0,cam=s.camera.position;
+      const scale=active?lensScale(s)*(s.cpu?2.85:1):0,cam=s.camera.position;
       stones(cam,scale);hills.geometry=scale>.61?low:original;
       for(const p of tiles){
         const d=p.g.boundingBox.distanceToPoint(cam)*scale;
-        const lod=chooseLevel(p.lod,d*d,ranges);
+        const lod=s.cpu&&d>(p.lod===3?59:67)?3:chooseLevel(Math.min(p.lod,2),d*d,ranges);
         if(lod===p.lod)continue;
         p.lod=lod;
-        if(!p.levels[lod])p.levels[lod]=terrainIndex(p.g,p.n,p.m,lod===1?2:4,lod===1?.041:.109);
+        if(!p.levels[lod])p.levels[lod]=terrainIndex(p.g,p.n,p.m,lod===1?2:4,lod===1?.041:lod===3?.374:.109);
         p.mesh.geometry=p.levels[lod];
       }
     }

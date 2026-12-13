@@ -13,7 +13,7 @@ import {makePelagic} from './pelagic.js';
 import {makeVending} from './soda.js';
 import {makePassage} from './passage.js';
 import {makeShrine} from './shrine.js';
-import {allReady,reefs} from './quarry.js';
+import {allReady,readyMaps,reefs} from './quarry.js';
 import {makeHarbour} from './harbour.js';
 import {makeGarden} from './garden.js';
 import {makePilot} from './pilot.js';
@@ -45,18 +45,26 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  drawTerrain(scene,ctx);
  await progress(34);
  const migration=makeMigration(scene);
+ const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
+ const rig=lighting(scene),film=createCinema(renderer,camera,scene,sea);
  const acts=[];
  let pelagic=null;
  markWood(true);
  acts.push(makePlatforms(scene,ctx));await progress(39);
  acts.push(makeFestival(scene,ctx));markWood(false);await progress(44);
- pelagic=makePelagic();acts.push(makePilot(scene,{...ctx,pelagic}));await progress(51);
+ pelagic=makePelagic();
+ // The underwater realm has its own lights and shader variants. Start it
+ // while the CPU is still assembling streets, the tunnel and the forest.
+ renderer.setRenderTarget(film.image);
+ const diveReady=parallel?renderer.compileAsync(pelagic.scene,camera):renderer.compile(pelagic.scene,camera);
+ renderer.setRenderTarget(null);
+ acts.push(makePilot(scene,{...ctx,pelagic}));await progress(51);
  const sailing=makeSailing(scene,ctx);acts.push(sailing);
  const vending=makeVending(scene,ctx);acts.push(vending);
- acts.push(makePassage(scene,ctx));
+ acts.push(makePassage(scene,ctx));await progress(54);
  acts.push(makeShrine(scene,ctx));
  reefs(scene,ctx);
- markWood(true);acts.push(makeHarbour(scene,ctx));markWood(false);
+ markWood(true);acts.push(makeHarbour(scene,ctx));markWood(false);await progress(59);
  acts.push(makeSylvan(scene,ctx));
  acts.push(makeVeranda(scene,ctx));
  // assemble sites
@@ -65,7 +73,6 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  acts.push(makeGarden(scene,ctx));acts.push(makeUtilities(scene,ctx));
  acts.push(makeWeather(scene,ctx));
  await progress(79);
- const rig=lighting(scene),film=createCinema(renderer,camera,scene,sea);
  const s={camera,fleet:[],mode:'walk',time:0,solar:0,sun:V(),horizon:col(0),fog:col(0),daylight:1,warmth:0,wind:.51,quality:2,speed:14,travel:-86,focus:V(),force:true,track:0,cabin:false,dimmer:1,door:0,stop:-1,dive:false,diveTime:0,callTime:Infinity,finaleTime:Infinity,skyT:Infinity,recital:0,chimeTime:Infinity,fishTime:Infinity,wellTime:Infinity,amberTime:Infinity,pulse:Infinity,shrineTime:Infinity,ringTime:Infinity,rain:0};
  function resize(w=innerWidth,h=innerHeight,q=s.quality,mul=1){
   let ratio=q===3?Math.max(2,devicePixelRatio):devicePixelRatio;
@@ -106,23 +113,69 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
     materials.add(o.material);items.push(o);
    }
   });
-  const chunk=new T.Group(),jobs=[];
+  const chunk=new T.Group(),jobs=[diveReady];
+  const textures=[...readyMaps()];let next=0;
   renderer.setRenderTarget(film.image);
   try{
    const step=Math.max(8,Math.ceil(items.length/9));
    for(let i=0;i<items.length;i+=step){
     // Borrow references for compilation only. No changes to the live tree.
     chunk.children=items.slice(i,i+step);
-    jobs.push(renderer.compileAsync(chunk,camera,scene));
-    await progress(81+Math.round(10*(i+step)/items.length));
+    if(parallel)jobs.push(renderer.compileAsync(chunk,camera,scene));
+    else renderer.compile(chunk,camera,scene);
+    const fraction=Math.min(1,(i+step)/items.length);
+    while(next<Math.round(textures.length*fraction))renderer.initTexture(textures[next++]);
+    await progress(81+Math.round(10*fraction));
    }
    await Promise.all(jobs);
   }finally{chunk.children=[];renderer.setRenderTarget(null)}
+ }
+ // A linked program can still require first-draw specialization by the
+ // driver. Touch real material/geometry combinations in a tiny offscreen
+ // viewport. The travel state, time, controls and journal are never advanced.
+ async function prime(){
+  const mode=s.mode,eye=camera.position.clone(),rot=camera.quaternion.clone(),lens=camera.fov;
+  const viewport=renderer.getViewport(new T.Vector4()),shadow=renderer.shadowMap.autoUpdate;
+  const doView=async (pos,target,realm=false)=>{
+    aim(pos,target,104);camera.updateMatrixWorld(true);s.force=true;
+    if(realm)pelagic.update(s);
+    else{
+      renderer.shadowMap.autoUpdate=s.mode==='sail';
+      if(renderer.shadowMap.autoUpdate)rig(s);
+      region.update(camera,s);
+      train.update(s.time,s.speed,s.daylight,false,s.travel,s);
+      for(const obj of acts)obj.update?.(s);
+    }
+    renderer.render(realm?pelagic.scene:scene,camera);
+    await new Promise(requestAnimationFrame);
+  };
+  renderer.setRenderTarget(film.image);renderer.setViewport(0,0,12,12);
+  renderer.shadowMap.autoUpdate=false;
+  try{
+   await doView(V(0,-4,0),V(-1,-4,-9),true);
+   sailing.begin(s);s.mode='sail';
+   await doView(sailing.cameraAt(V()),V(s.pilot.x,1,s.pilot.z));sailing.leave(s);s.mode=mode;
+   await doView(eye,V(0,17,-100));
+   await doView(eye,V(50,11,-36));
+   await doView(V(30,15,-33),V(37,14,-37));
+   await doView(V(27,15,-34.2),V(17,15,-38));
+   await doView(V(54,8,-1),V(105,9,3));
+   await doView(V(55,8,-1),V(47,9,3));
+   await doView(V(97,8,1.5),V(128,8,1));
+   await doView(V(-48,4,-2),V(-51,3,23));
+   await doView(V(21,8,289),V(4,19,331));
+  }finally{
+   if(s.mode==='sail')sailing.leave(s);
+   s.mode=mode;camera.position.copy(eye);camera.quaternion.copy(rot);
+   camera.fov=lens;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+   renderer.shadowMap.autoUpdate=shadow;renderer.setViewport(viewport);renderer.setRenderTarget(null);
+   s.force=true;
+  }
  }
  function aim(o,tar,fov=62){
   camera.position.copy(o);camera.up.set(0,1,0);camera.lookAt(tar);camera.fov=fov;
  }
  await Promise.all([sky.ready,allReady()]);await progress(80);
  setTrack();migration.update(s);
- return {renderer,scene,camera,region,train,line,ctx,sea,sky,s,film,resize,setTrack,paint,prepare,aim,migration,vending,sailing,acts,get pelagic(){return pelagic}};
+ return {renderer,scene,camera,region,train,line,ctx,sea,sky,s,film,resize,setTrack,paint,prepare,prime,aim,migration,vending,sailing,acts,get pelagic(){return pelagic}};
 }

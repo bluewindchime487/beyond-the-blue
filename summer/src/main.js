@@ -43,16 +43,21 @@ async function main(){
  const initial={solar:s.solar,whaleStory:s.whaleStory,whaleSolar:s.whaleSolar,flowerWind:s.flowerWind};
  Object.assign(s,{preflight:true,solar:1.58,whaleStory:17.4,whaleSolar:1.314,flowerWind:1,force:true});
  await app.prepare();await progress(93);
- app.paint();await progress(97);
+ app.paint();await progress(95);
+ await app.prime();await progress(97);
  Object.assign(s,initial,{preflight:false,force:true});
  nav.tick(0);app.paint();await progress(99);
- // Give the compositor two warm frames before the matte starts to fade.
+ // Warm HUD layout and let the outstanding draws finish before the reveal.
+ hud.sync();document.body.classList.add('priming');
+ canvas.focus({preventScroll:true});
+ // Let the compositor allocate the layers behind the fading cover as well.
+ loader.style.opacity='.996';
  app.paint();await progress(99);
  await document.fonts.ready;
  for(let i=0;i<5;i++){app.paint();await waitFrame()}
  await progress(100);
- hud.cursor();document.body.classList.add('ready');loader.style.opacity='0';loader.style.pointerEvents='none';
- setTimeout(()=>loader.hidden=true,1030);canvas.focus({preventScroll:true});
+ hud.cursor();document.body.classList.replace('priming','ready');loader.style.opacity='0';loader.style.pointerEvents='none';
+ setTimeout(()=>loader.hidden=true,1030);
  let last=performance.now(),reports=0,nextUI=-1,unfocused=0,carry=0;
  const resetTiming=()=>{last=performance.now();unfocused=carry=0};
  window.addEventListener('blur',()=>{unfocused=performance.now()});
@@ -74,7 +79,7 @@ async function main(){
       if(!background)tuning.sample(delta);
       // Catch up gradually on isolated long frames instead of jumping the
       // eye and nearby petals in one update.
-      const dt=background?Math.min(.1,delta):Math.min(.042,delta+Math.min(.0035,carry));
+      const dt=background?Math.min(.1,delta):Math.min(s.frameCap,delta+Math.min(.0035,carry));
       carry=background?0:Math.min(.075,Math.max(0,carry+delta-dt));
       draw(dt);
    }

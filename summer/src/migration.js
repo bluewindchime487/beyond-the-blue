@@ -297,15 +297,15 @@ function instantiate(scene,seed,isRay){
     shellPart.geometry=meshes[lod];shellPart.userData.draw=qty;
     shellPart.frustumCulled=daylight<.775||daylight>1.286;
   }
-   const distant=s.fast&&s.camera.position.distanceTo(group.position)>(isRay?21:43)&&s.camera.fov>=35;
-   lights.setDrawRange(0,Math.floor(count*(distant?(s.budget<2?.39:.62):qty)));
+   const distant=s.cpu||s.fast&&s.camera.position.distanceTo(group.position)>(isRay?21:43)&&s.camera.fov>=35;
+   lights.setDrawRange(0,Math.floor(count*(s.cpu?.206:distant?(s.budget<2?.39:.62):qty)));
    uniforms.solar.value=s.whaleSolar??(Number.isFinite(s.skyT)?s.solar:s.solar<1.51?.773*ramp(.41,1.082,s.solar)+.651*ramp(1.104,1.515,s.solar):mix(1.424,2,ramp(1.506,1.89,s.solar)));
    uniforms.ritual.value=s.flowerWind??(Number.isFinite(s.skyT)?1:0);
    uniforms.receiver.value.copy(s.camera.position);
    uniforms.stream.value.subVectors(s.camera.position,group.position).setY(0);
    if(uniforms.stream.value.lengthSq()<.09)uniforms.stream.value.set(0,0,-1);else uniforms.stream.value.normalize();
    uniforms.clock.value=s.time;
-   uniforms.starSun.value.copy(s.sun);uniforms.resolution.value=s.pixelH||1080;
+   uniforms.starSun.value.copy(s.sun);uniforms.resolution.value=(s.pixelH||1080)*(s.cpu?1.323:1);
    pocket.visible=!!s.preflight||distant&&uniforms.solar.value<1.35;
    petals.visible=!!s.preflight||!distant&&uniforms.solar.value<1.35;stars.visible=uniforms.solar.value>1.29;
   }};

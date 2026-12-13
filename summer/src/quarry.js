@@ -26,7 +26,14 @@ export function tex(data,srgb=true){
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6;
  maps.set(data,t);return t;
 }
-export const allReady=()=>Promise.all(waiting);
+// Loading an image alone does not decode or upload its pixels. Request decode
+// while the rest of the island is built and submit one texture at a time.
+export const allReady=()=>Promise.all(waiting).then(()=>Promise.all(
+  [...maps.values()].map(t=>t.image?.decode?.().catch(()=>{}))
+));
+export function* readyMaps(){
+  for(const texture of maps.values())yield texture;
+}
 const bitmap={lamp:[lmap,lnormal],boulders:[bmap,bnormal],roots:[rmap,rnormal],tide:[tmap,tnormal],masonry:[mmap,mnormal],stone:[smap,snormal],patch:[pmap,pnormal]};
 export function rockMaterial(key,gain=1){
  const [im,norm]=bitmap[key];

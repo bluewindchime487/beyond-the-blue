@@ -9,6 +9,7 @@
     "test:touch": "node qa/thumbs.cjs",
     "test:journey": "node qa/discover.cjs",
     "test:wind": "node qa/cold.cjs",
+    "test:motion": "node qa/motion.cjs",
     "test:camera": "node qa/camera.cjs"
   },
   "keywords": [],

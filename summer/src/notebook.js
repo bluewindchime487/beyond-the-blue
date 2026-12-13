@@ -132,7 +132,7 @@ export function onScreen(app,sound,prefs){
    '<h3>如何探索</h3><div class="instructions">'+keys.map(([h,k])=>'<div>'+h+'<kbd>'+k+'</kbd></div>').join('')+'</div>'+
    '<p class="helper">'+(touch?'摇杆可以和转向、跳跃同时使用。空中的上下键控制升降，飞到岸边可以落地。':'单击场景后，移动鼠标环顾四周。左键互动，右键执行第二个动作。按 Esc 释放光标。')+'</p>'+
    '<div class="extra"><button data-cmd="full">'+icon('full')+(document.fullscreenElement?'退出全屏':'全屏欣赏')+'</button><button data-cmd="clean">'+icon('eye')+'收起界面</button><button data-cmd="reset">恢复默认</button><button data-cmd="credits">关于作品</button></div>';
-   set(id('deviceLine'),(s.gpu||'WebGL 2')+'　·　'+canvas.width+' × '+canvas.height);
+   set(id('deviceLine'),(s.software?'软件渲染　·　':'')+(s.gpu||'WebGL 2')+'　·　'+canvas.width+' × '+canvas.height);
    panel.scrollTop=old;
   });
  }

@@ -84,10 +84,10 @@ function nursery(parent,u){
    if(primed&&!s.force&&lastQ===quality&&Math.abs(lastF-camera.fov)<.114&&same)return;
    origin.copy(eye);rotation.copy(camera.quaternion);lastQ=quality;lastF=camera.fov;lastTime=s.time;
    const zoom=limit(58/camera.fov,.85,1.56);
-   const q=[.48,.72,1.,1.19][quality]*zoom;
+   const q=(s.cpu?.278:[.48,.72,1.,1.19][quality])*zoom;
    const q2=q*q;
-   const extent=s.fast?(s.budget<2?33:48):[68,98,128,164][quality];
-   const meadowRange=s.fast?17:[22,35,49,61][quality];
+   const extent=s.cpu?19:s.fast?(s.budget<2?33:48):[68,98,128,164][quality];
+   const meadowRange=s.cpu?8:s.fast?17:[22,35,49,61][quality];
    const flowerEnd=extent*extent,grassEnd=meadowRange*meadowRange;
    clip.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    for(const slot of pool)slot.count=0;
@@ -101,6 +101,7 @@ function nursery(parent,u){
        if(d2>(k===5?grassEnd:flowerEnd))continue;
        const phi=row[i+5],b=row[i+6];
        const rand=phi*.03125-Math.floor(phi*.03125);
+       if(s.cpu&&d2>12+rand*135&&k>4)continue;
        let lod;
        if(k===5){
          if(d2>grassEnd*(.091+.9*rand))continue;

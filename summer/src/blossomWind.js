@@ -136,7 +136,7 @@ export function petalCurrent(scene,seed){
    u.sun.value.copy(s.sun);
    for(const o of flock.children){
      o.geometry=(s.fast||s.quality<2)?o.userData.light:o.userData.full;
-     o.geometry.instanceCount=Math.ceil(o.userData.max*(s.fast?[.179,.294,.354][Math.min(2,s.budget)]||.354:[.414,.576,.782,.99][s.quality]));
+     o.geometry.instanceCount=Math.ceil(o.userData.max*(s.cpu?.109:s.fast?[.179,.294,.354][Math.min(2,s.budget)]||.354:[.414,.576,.782,.99][s.quality]));
    }
  };
 }

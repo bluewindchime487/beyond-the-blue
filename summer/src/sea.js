@@ -239,6 +239,7 @@ const fragment = common + /*glsl*/ `
   ${wakeGLSL}
   vec3 reflected(vec3 V, float d, vec3 R, float incidence, float foot){
     vec3 fallback=mix(horizon, vec3(.068,.413,.865)*(.16+.84*day),smoothstep(0.,.62,R.y));
+    if(withMirror<.5)return fallback;
     vec3 straight=vec3(-V.x,V.y,-V.z);
     float scale=(.069+.081*incidence)*(1.-.67*smoothstep(35.,315.,d))
              *(1.-.812*foot)*(.716+.284*day);
@@ -602,7 +603,7 @@ function glints(uniforms) {
 export function createSea({renderer,scene,bathymetry,span}) {
   const [slopes,lens]=waveOptics(), bubbles=cellularFoam();
   const maxAniso=renderer.capabilities.getMaxAnisotropy()||1;
-  const regular=oceanGeometry(),coarse=oceanGeometry(102);
+  const regular=oceanGeometry(),coarse=oceanGeometry(102),small=oceanGeometry(48);
   let ultra;
   const u = {};
   for (const [key,value] of Object.entries({
@@ -635,7 +636,7 @@ export function createSea({renderer,scene,bathymetry,span}) {
       u.day.value=state.daylight??1;u.quality.value=state.quality??2;
       sparks.visible=u.day.value>.25&&u.quality.value!==0;
       if(u.quality.value===3&&!ultra)ultra=oceanGeometry(384);
-      mesh.geometry=u.quality.value===3?ultra:state.fast?coarse:regular;
+      mesh.geometry=u.quality.value===3?ultra:state.cpu?small:state.fast?coarse:regular;
       updateFleet(state);
       const aniso=Math.min(maxAniso,[1,2,4,16][u.quality.value]||1);
       if(slopes.anisotropy!==aniso){
@@ -654,7 +655,7 @@ export function createSea({renderer,scene,bathymetry,span}) {
     },
     dispose(){
       sparks.geometry.dispose();sparks.material.dispose();
-      regular.dispose();coarse.dispose();ultra?.dispose();mat.dispose();
+      regular.dispose();coarse.dispose();small.dispose();ultra?.dispose();mat.dispose();
       slopes.dispose();lens.dispose();bubbles.dispose();
     }
   };
