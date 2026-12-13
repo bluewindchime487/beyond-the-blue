@@ -100,17 +100,29 @@ export function floorAt(x,z){
  return height(x,z);
 }
 const pathSegments=roads.map(r=>new T.CatmullRomCurve3(r.map(p=>V(p[0],0,p[1])),false).getSpacedPoints(Math.max(20,r.length*5)));
-export function pathDist(x,z){
- let best=1e6;
- for(let i=z>160?6:0;i<(z>160?10:roads.length);i++){
-  if(i>=6&&i<10&&z<=160)continue;
-  let path=pathSegments[i];
-  for(let j=1;j<path.length;j++){
-   let a=path[j-1],b=path[j];
-   if(x<a.x-11||x>a.x+11||z<a.z-11||z>a.z+11)continue;
-   let u=b.x-a.x,v=b.z-a.z,k=sat(((x-a.x)*u+(z-a.z)*v)/(u*u+v*v));
-   best=Math.min(best,((x-a.x)-u*k)**2+((z-a.z)-v*k)**2);
+// Index the same 11 m search windows once. Terrain, plants and collision
+// queries only inspect the road samples that could actually affect this cell.
+const trackCells=new Map(),cell=(x,z)=>Math.floor(x/8)+Math.floor(z/8)*1024;
+for(const path of pathSegments)for(let j=1;j<path.length;j++){
+ const a=path[j-1],b=path[j],u=b.x-a.x,v=b.z-a.z;
+ const seg={x:a.x,z:a.z,u,v,len:u*u+v*v};
+ for(let i=Math.floor((a.x-11)/8);i<=Math.floor((a.x+11)/8);i++){
+  for(let k=Math.floor((a.z-11)/8);k<=Math.floor((a.z+11)/8);k++){
+   const id=i+k*1024;
+   if(!trackCells.has(id))trackCells.set(id,[]);
+   trackCells.get(id).push(seg);
   }
+ }
+}
+export function pathDist(x,z){
+ const items=trackCells.get(cell(x,z));
+ if(!items)return 1000;
+ let best=1e6;
+ for(let j=0;j<items.length;j++){
+  const a=items[j];
+  if(x<a.x-11||x>a.x+11||z<a.z-11||z>a.z+11)continue;
+  const dx=x-a.x,dz=z-a.z,t=sat((dx*a.u+dz*a.v)/a.len);
+  best=Math.min(best,(dx-a.u*t)**2+(dz-a.v*t)**2);
  }
  return Math.sqrt(best);
 }
@@ -136,8 +148,8 @@ export function createCoast(scene,region,line){
   let p=line.at(line.pier(k));
   if(height(p.x,p.z)>-2&&height(p.x,p.z)<4.5)block(p.x-1.33,p.z-1.33,p.x+1.33,p.z+1.33);
  }
- function waterMap(){
-  const n=2048,step=SPAN/n,m=new Uint8Array(n*n*4);
+ function waterMap(n=2048){
+  const step=SPAN/n,m=new Uint8Array(n*n*4);
   for(const [a,b,c,d] of [[-145,-180,205,45],[-65,260,94,401]]){
    for(let j=Math.floor(b/step+n/2);j<=d/step+n/2;j++)for(let i=Math.floor(a/step+n/2);i<=c/step+n/2;i++){
     m[(j*n+i)*4]=Math.round(sat(.5+height((i+.5-n/2)*step,(j+.5-n/2)*step)/40)*255);
@@ -234,12 +246,15 @@ export function drawTerrain(scene,ctx){
  if(ctx.camera)landByCamera.set(ctx.camera,detail);
  const mat=loam(),low=col(0x478944),high=col(0xb3cf51),green=col(0x77b14b);
  for(const [x0,z0,x1,z1] of [[-128,-170,196,41],[-52,271,88,392]]){
-  const h=.5,L=32;
+  const L=32;
   for(let x=x0;x<x1;x+=L)for(let z=z0;z<z1;z+=L){
-   const n=Math.min(L,x1-x)/h+1,m=Math.min(L,z1-z)/h+1;
+   // Separate axis spacing keeps adjacent edges identical. Retain the
+   // original half-metre samples across all tunnel portals and skylights.
+   const dx=ctx.mobile&&(x<64||x>=160)?1:.5,dz=ctx.mobile&&z!==-10?1:.5;
+   const n=Math.min(L,x1-x)/dx+1,m=Math.min(L,z1-z)/dz+1;
    let b=new Batch(),p=V(),norm=V(),c=col(0);
    for(let j=0;j<m;j++)for(let i=0;i<n;i++){
-    let X=x+i*h,Z=z+j*h,Y=height(X,Z);
+    let X=x+i*dx,Z=z+j*dz,Y=height(X,Z);
     p.set(X,Y,Z);
     norm.set(height(X-.28,Z)-height(X+.28,Z),.56,height(X,Z-.28)-height(X,Z+.28)).normalize();
     c.copy(low).lerp(high,sat(fbm(X*.125,Z*.124)*1.72-.28)).lerp(green,.31*noise(X*.44,Z*.44));

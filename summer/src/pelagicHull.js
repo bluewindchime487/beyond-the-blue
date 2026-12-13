@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import * as T from 'three';
 import {V,rng,mix,ramp,tau,limit} from './core.js';
 import {Shell,repeatGeometry} from './pelagicWater.js';
@@ -127,8 +128,8 @@ export function makeCalfCage() {
 function sculptedWhale() {
   const shape=makeCalfCage(), start=shape.p.length/3;
   if(sculpt.cage!==start)throw new Error('Calf topology changed. Rebuild the sculpture with node atelier/pelagic.cjs.');
-  const decode=s=>new DataView(Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer);
-  const relief=decode(sculpt.relief), pts=decode(sculpt.points), idx=decode(sculpt.facets);
+  const decode=(s,width=0)=>new DataView(readMesh(s,width?-1:0,width).buffer);
+  const relief=decode(sculpt.relief,5), pts=decode(sculpt.points,8), idx=decode(sculpt.facets);
   for(let i=0;i<relief.byteLength;i+=5){
     const off=relief.getUint16(i,true)*3;
     for(let j=0;j<3;j++)shape.p[off+j]+=relief.getInt8(i+2+j)/3200;

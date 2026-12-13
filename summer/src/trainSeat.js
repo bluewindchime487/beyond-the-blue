@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 // Blender export: 0.1 mm quantised coordinates, unit normals, material ID,
 // bivariate textile coordinates. The same four-benches bay is reused along
 // every car; only the nearest bays request the subdivided mesh.
@@ -6,7 +7,7 @@ import { unzlibSync } from 'three/addons/libs/fflate.module.js'
 import { seatHigh,seatLow,seatColors,picnicBasket,picnicCamera } from './trainSeatData.js'
 const pitch=1.69833
 function unpack(compressed){
- const buffer=unzlibSync(Uint8Array.from(atob(compressed),x=>x.charCodeAt(0)))
+ const buffer=unzlibSync(readMesh(compressed))
  const d=new DataView(buffer.buffer,buffer.byteOffset,buffer.byteLength)
  const n=d.getUint32(0,true),m=d.getUint32(4,true)
  const g=new T.BufferGeometry()
@@ -48,7 +49,7 @@ function unpack(compressed){
 export function addPicnic(B){
  // Single placement of each still life, facing into the seats opposite.
  function prop(compressed,x0,y0,z0,turn){
-  const buffer=unzlibSync(Uint8Array.from(atob(compressed),c=>c.charCodeAt(0)))
+  const buffer=unzlibSync(readMesh(compressed))
   const view=new DataView(buffer.buffer,buffer.byteOffset,buffer.byteLength)
   const n=view.getUint32(0,true),m=view.getUint32(4,true),first=B.pos.length/3
   const c=Math.cos(turn),s=Math.sin(turn)

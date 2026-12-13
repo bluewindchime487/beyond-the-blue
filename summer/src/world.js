@@ -23,6 +23,7 @@ import {makeWeather} from './weather.js';
 import {makeVeranda} from './veranda.js';
 import {makeUtilities} from './utility.js';
 export async function createWorld(canvas,progress=()=>{},bus={}){
+ const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent);
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,stencil:false,antialias:false,preserveDrawingBuffer:false});
  renderer.setClearColor(0xabdeed);
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -33,32 +34,44 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  const line=createLine(),region=new Region(scene),sky=createSky();scene.add(sky.mesh);
  await progress(6);
  const ctx=createCoast(scene,region,line);
- Object.assign(ctx,bus,{camera,renderer,sky,scene});
+ Object.assign(ctx,bus,{camera,renderer,sky,scene,mobile});
  await progress(13);
  const train=createTrain({renderer,sky,ground:ctx});
  scene.add(...train.cars);
  buildBridge(scene,region,line,ctx);
  await progress(19);
- const sea=createSea({renderer,scene,bathymetry:ctx.waterMap(),span:SPAN});
+ const sea=createSea({renderer,scene,bathymetry:ctx.waterMap(mobile?1024:2048),span:SPAN});
  scene.add(sea.mesh);
  await progress(25);
  drawTerrain(scene,ctx);
  await progress(34);
+ // The parser is now finishing the island meshes and music while the
+ // train and coastline are already in memory. No late data is read above.
+ await window.__tideAssets;
  const migration=makeMigration(scene);
  const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
  const rig=lighting(scene),film=createCinema(renderer,camera,scene,sea);
  const acts=[];
- let pelagic=null;
+ let pelagic=null,diveReady=null;
+ function oceanDepth(){return pelagic||(pelagic=makePelagic())}
  markWood(true);
  acts.push(makePlatforms(scene,ctx));await progress(39);
  acts.push(makeFestival(scene,ctx));markWood(false);await progress(44);
- pelagic=makePelagic();
- // The underwater realm has its own lights and shader variants. Start it
- // while the CPU is still assembling streets, the tunnel and the forest.
- renderer.setRenderTarget(film.image);
- const diveReady=parallel?renderer.compileAsync(pelagic.scene,camera):renderer.compile(pelagic.scene,camera);
- renderer.setRenderTarget(null);
- acts.push(makePilot(scene,{...ctx,pelagic}));await progress(51);
+ if(mobile){
+  // The guide and dive share a sculpture. Neither is used on land.
+  let pilot;
+  acts.push({update(s){
+   if(!pilot&&s.mode==='sail')pilot=makePilot(scene,{...ctx,pelagic:oceanDepth()});
+   pilot?.update(s);
+  }});
+ }else{
+  oceanDepth();
+  renderer.setRenderTarget(film.image);
+  diveReady=parallel?renderer.compileAsync(pelagic.scene,camera):renderer.compile(pelagic.scene,camera);
+  renderer.setRenderTarget(null);
+  acts.push(makePilot(scene,{...ctx,pelagic}));
+ }
+ await progress(51);
  const sailing=makeSailing(scene,ctx);acts.push(sailing);
  const vending=makeVending(scene,ctx);acts.push(vending);
  acts.push(makePassage(scene,ctx));await progress(54);
@@ -67,13 +80,14 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  markWood(true);acts.push(makeHarbour(scene,ctx));markWood(false);await progress(59);
  acts.push(makeSylvan(scene,ctx));
  acts.push(makeVeranda(scene,ctx));
+ window.__tideStop?.();
  // assemble sites
  await progress(62);
  ctx.gardenArches=[[V(96,6.3,1.35),-Math.PI/2],[V(144,6.3,1.35),Math.PI/2]];
  acts.push(makeGarden(scene,ctx));acts.push(makeUtilities(scene,ctx));
  acts.push(makeWeather(scene,ctx));
  await progress(79);
- const s={camera,fleet:[],mode:'walk',time:0,solar:0,sun:V(),horizon:col(0),fog:col(0),daylight:1,warmth:0,wind:.51,quality:2,speed:14,travel:-86,focus:V(),force:true,track:0,cabin:false,dimmer:1,door:0,stop:-1,dive:false,diveTime:0,callTime:Infinity,finaleTime:Infinity,skyT:Infinity,recital:0,chimeTime:Infinity,fishTime:Infinity,wellTime:Infinity,amberTime:Infinity,pulse:Infinity,shrineTime:Infinity,ringTime:Infinity,rain:0};
+ const s={mobile,camera,fleet:[],mode:'walk',time:0,solar:0,sun:V(),horizon:col(0),fog:col(0),daylight:1,warmth:0,wind:.51,quality:2,speed:14,travel:-86,focus:V(),force:true,track:0,cabin:false,dimmer:1,door:0,stop:-1,dive:false,diveTime:0,callTime:Infinity,finaleTime:Infinity,skyT:Infinity,recital:0,chimeTime:Infinity,fishTime:Infinity,wellTime:Infinity,amberTime:Infinity,pulse:Infinity,shrineTime:Infinity,ringTime:Infinity,rain:0};
  function resize(w=innerWidth,h=innerHeight,q=s.quality,mul=1){
   let ratio=q===3?Math.max(2,devicePixelRatio):devicePixelRatio;
   let d=Math.min(ratio,[1.64,1.85,1.92,2.1][q],Math.sqrt([8.1e5,1.68e6,2.98e6,8.30e6][q]/(w*h)),Math.min(renderer.capabilities.maxTextureSize,6144)/Math.max(w,h))*mul;
@@ -94,7 +108,8 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  function paint(){
   renderer.info.reset();camera.updateProjectionMatrix();camera.updateMatrixWorld();
   before();
-  if(s.dive&&pelagic){
+  if(s.dive){
+    oceanDepth();
     pelagic.update(s);film.render(s,pelagic.scene);
   }else{
     region.update(camera,s);
@@ -105,19 +120,27 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
   s.force=false;
  }
  async function prepare(){
+  if(mobile){
+   // Establish actual visibility once. Let the driver link those shaders in
+   // parallel rather than blocking on the first draw of each material.
+   camera.updateProjectionMatrix();camera.updateMatrixWorld();before();
+   region.update(camera,s);
+   train.update(s.time,s.speed,s.daylight,s.cabin,s.travel,s);
+   for(const obj of acts)obj.update?.(s);
+  }
   // Kick off independent program links first. Drawing while a new shader
   // is compiling would block the whole frame on its first use.
   const materials=new Set(),items=[];
-  scene.traverse(o=>{
+  scene[mobile?'traverseVisible':'traverse'](o=>{
    if(o.material&&!materials.has(o.material)){
     materials.add(o.material);items.push(o);
    }
   });
   const chunk=new T.Group(),jobs=[diveReady];
-  const textures=[...readyMaps()];let next=0;
+  const textures=mobile?[]:[...readyMaps()];let next=0;
   renderer.setRenderTarget(film.image);
   try{
-   const step=Math.max(8,Math.ceil(items.length/9));
+   const step=Math.max(8,Math.ceil(items.length/(mobile?3:9)));
    for(let i=0;i<items.length;i+=step){
     // Borrow references for compilation only. No changes to the live tree.
     chunk.children=items.slice(i,i+step);
@@ -152,6 +175,11 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
   renderer.setRenderTarget(film.image);renderer.setViewport(0,0,12,12);
   renderer.shadowMap.autoUpdate=false;
   try{
+   if(mobile){
+    await doView(eye,V(0,17,-100));
+    await doView(eye,V(50,11,-36));
+    return;
+   }
    await doView(V(0,-4,0),V(-1,-4,-9),true);
    sailing.begin(s);s.mode='sail';
    await doView(sailing.cameraAt(V()),V(s.pilot.x,1,s.pilot.z));sailing.leave(s);s.mode=mode;
@@ -177,5 +205,5 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  }
  await Promise.all([sky.ready,allReady()]);await progress(80);
  setTrack();migration.update(s);
- return {renderer,scene,camera,region,train,line,ctx,sea,sky,s,film,resize,setTrack,paint,prepare,prime,aim,migration,vending,sailing,acts,get pelagic(){return pelagic}};
+ return {renderer,scene,camera,region,train,line,ctx,sea,sky,s,film,resize,setTrack,paint,prepare,prime,aim,migration,vending,sailing,acts,get pelagic(){return oceanDepth()}};
 }

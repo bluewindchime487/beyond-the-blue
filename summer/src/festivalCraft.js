@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {joinery} from './joinery.js';
-import {Batch, V, col, tau, canvasTex, rng, mix, standard} from './core.js';
+import {Batch, V, col, tau, patternTex, mix, standard} from './core.js';
 import {paperPrints} from './festivalInk.js';
 
 const sin=Math.sin,cos=Math.cos;
@@ -132,35 +132,8 @@ export class Printed extends Craft{
 }
 
 function fibres(){
- const random=rng(73813);
- const t=canvasTex(1024,512,(g,w,h)=>{
-    const raw=g.createImageData(w,h),a=raw.data;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=(x+y*w)*4;
-      const k=y+.94*sin(y*.091+x*tau/w*2)+1.82*sin(x*tau/w+.13*y)+.23*sin(x*tau/w*5);
-      a[i]=130+18*sin(k*.47)+9*sin(k*2.9)+14*sin(k*1.7+.45*sin(k*.69))+34*(random()-.5);
-      a[i+1]=110+54*random();
-      a[i+2]=108+63*random();
-      a[i+3]=255;
-    }
-    g.putImageData(raw,0,0);
-    for(let i=0;i<3200;i++){
-      const x=1024*random(),y=512*random(),l=2+random()**3*470,phase=tau*random();
-      g.lineWidth=.24+1.64*random()**2;
-      g.strokeStyle=random()>.38?'rgba(40,123,125,.32)':'rgba(250,124,128,.47)';
-      g.beginPath();
-      for(let j=0;j<9;j++)g.lineTo(x+l*j/8,y+.7*sin(phase+j*.34));
-      g.stroke();
-    }
-    for(let j=0;j<32;j++){
-      const x=48+910*random(),y=18+465*random();
-      for(let k=0;k<6;k++){
-        g.strokeStyle='rgba(36,122,130,'+(.45-.052*k)+')';g.lineWidth=1.34;
-        g.beginPath();g.ellipse(x,y,4+k*5.2,1+k*.89,random()*.057-.025,0,tau*.94);g.stroke();
-      }
-    }
- });
- t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;
+  const t=patternTex('fibres');
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;
  return t;
 }
 

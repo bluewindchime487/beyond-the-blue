@@ -6,7 +6,7 @@ module.exports=async function check(run,opt={}){
  let report={errors:[],warnings:[],network:[],stats:[],shots:[]};
  try{
   const width=Number(process.env.W)||opt.width||1366,height=Number(process.env.H)||opt.height||768;
-  const options={viewport:{width,height},offline:true,locale:'zh-CN',acceptDownloads:true,...opt.context};
+  const options={viewport:{width,height},offline:true,locale:'zh-CN',acceptDownloads:true,...(process.env.MOBILE?{hasTouch:true,isMobile:true}:{}),...opt.context};
   const page=await browser.newPage(options);
   page.setDefaultTimeout(22000);
   page.on('pageerror',e=>report.errors.push(e.stack.slice(0,1200)));

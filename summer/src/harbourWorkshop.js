@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {joinery} from './joinery.js';
-import {V, canvasTex, standard, rng, mix, ramp, tau} from './core.js';
+import {V, patternTex, standard, mix, ramp, tau} from './core.js';
 import {Craft, Printed} from './festivalCraft.js';
 import {harbourPrints} from './harbourPrints.js';
 
@@ -9,30 +9,7 @@ export const palette={ink:0x193447,iron:0x27465b,brass:0xd7a864,cream:0xffefd3,c
   drift:0x82959b,ash:0x463932,jade:0x14656c,peacock:0x198c93,white:0xfef8f0,glass:0x6895a7};
 
 function patina(){
-  const rnd=rng(5114);
-  const tex=canvasTex(512,512,(g,w,h)=>{
-    const img=g.createImageData(w,h),p=img.data;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=4*(x+w*y);
-      const curve=y+1.7*Math.sin(x*tau/w+Math.sin(y*.148))+1.98*Math.cos(x*tau*2/w+.084*y)+.33*Math.cos(x*tau*7/w);
-      p[i]=126+52*(rnd()-.5)+23*Math.sin(curve*tau*32/h)+14*Math.cos(curve*tau*81/h);
-      p[i+1]=129+147*(rnd()-.5);p[i+2]=129+151*(rnd()-.5);p[i+3]=255;
-    }
-    g.putImageData(img,0,0);
-    for(let i=0;i<1700;i++){
-      const x=rnd()*w,y=rnd()*h;
-      g.lineWidth=rnd()**1.4*1.67+.145;
-      g.strokeStyle=rnd()<.36?'rgba(238,126,127,.46)':'rgba(35,126,127,.32)';
-      g.beginPath();g.moveTo(x,y);g.lineTo(x+39+rnd()**2*148,y+rnd()*1.6-.8);g.stroke();
-    }
-    for(let i=0;i<18;i++){
-      const x=38+rnd()*430,y=18+rnd()*472;
-      for(let j=1;j<7;j++){
-        g.beginPath();g.strokeStyle='rgba(38,122,131,'+(.53-j*.05)+')';g.lineWidth=1.2;
-        g.ellipse(x,y,j*(4.56+rnd()),j*.85+.83,.04*Math.cos(i),0,tau);g.stroke();
-      }
-    }
-  });
+  const tex=patternTex('patina');
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.NoColorSpace;return tex;
 }
 

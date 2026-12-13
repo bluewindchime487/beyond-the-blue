@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V, rng, mix, tau, canvasTex, standard, col} from './core.js';
+import {V, rng, mix, tau, canvasTex, patternTex, standard, col} from './core.js';
 const sin=Math.sin,cos=Math.cos,pi=Math.PI;
 
 // One periodic noise pack, sampled at different scales for lichen, pits,
@@ -23,49 +23,7 @@ function field(){
 // A 2.5 m x 48 cm rotary-cut sample. The earlywood narrows around knots.
 // Long fibres tear into individual saw marks on later, drier growth rings.
 function cedar(){
-  const rd=rng(55192);
-  const tx=canvasTex(1536,512,(g,w,h)=>{
-    const image=g.createImageData(w,h),p=image.data;
-    const knots=[[227,74,24,11.7],[932,306,41,14.7],[427,442,19,6.2],[1302,163,15,6],[649,211,26,9]];
-    const wave=new Float32Array(w),loop=new Float32Array(w);
-    for(let i=0;i<w;i++){
-      const a=tau*i/w;wave[i]=2.8*sin(a)+2.2*cos(2*a+.34)+.94*cos(a*3)+.41*sin(7*a)+.17*sin(15*a);
-      loop[i]=sin(a);
-    }
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=(x+y*w)*4;
-      let a=y*tau/h,v=y+wave[x]*sin(a*2+.3)+1.79*sin(a*12+loop[x]*1.39);
-      let knot=0;
-      for(let j=0;j<knots.length;j++){
-        let [cx,cy,rx,ry]=knots[j],u=(x-cx)/rx,d=(y-cy)/ry;
-        if(Math.abs(u)>6||Math.abs(d)>6)continue;
-        const q=u*u+d*d;
-        v-=d*ry*1.16*Math.exp(-q*.19);
-        if(q<6)knot-=(.22+.26*sin(Math.sqrt(q)*13.6))*Math.exp(-q*.45)+.28*Math.exp(-q*1.7);
-      }
-      const t=v*tau/h,rings=.5+.5*sin(t*63+1.31*sin(t*8)+.97*cos(t*17));
-      let c=.555-.132*rings**4+.033*cos(t*129)+.032*sin(t*21)+.015*cos(t*73)
-          +.104*sin(t*4+.3)+.081*sin(8*t+.9)+knot;
-      const n=rd()-.5;
-      p[i]=Math.min(255,Math.max(0,Math.round((c+n*.098)*255)));
-      p[i+1]=Math.round(255*(.52+n*.37-.12*rings**3));
-      p[i+2]=Math.round(255*(.46+.349*sin(9*t+.7)+n*.14));p[i+3]=255;
-    }
-    g.putImageData(image,0,0);
-    for(let i=0;i<4300;i++){
-      const x=rd()*w,y=rd()*h,l=rd()**3*385+4;
-      g.lineWidth=.2+rd()**2*1.43;
-      g.strokeStyle=rd()<.6?'rgba(68,97,117,.342)':'rgba(239,171,143,.362)';
-      g.beginPath();g.moveTo(x,y);
-      for(let j=1;j<=5;j++)g.lineTo(x+l*j/5,y+sin(i+j*.71)*.53);
-      g.stroke();
-    }
-    for(let i=0;i<24;i++){
-      const x=rd()*w,y=rd()*h;g.beginPath();g.moveTo(x,y);
-      for(let j=0;j<7;j++)g.lineTo(x+19*j,y+rd()*2);
-      g.strokeStyle='rgba(11,64,108,.47)';g.lineWidth=.75+rd();g.stroke();
-    }
-  });
+  const tx=patternTex('cedar');
   tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.colorSpace=T.NoColorSpace;tx.anisotropy=8;
   return tx;
 }

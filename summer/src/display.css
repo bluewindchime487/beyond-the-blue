@@ -10,7 +10,7 @@ body{user-select:none;-webkit-user-select:none}button,select{font:inherit;color:
 #loader:before{content:"";position:absolute;width:165%;height:76%;border-radius:49%;border:1px solid #fff3;bottom:-57%;box-shadow:0 0 0 10px #ffffff08,0 0 0 50px #ffffff04,0 0 0 120px #ffffff05;transform:rotate(-5deg)}
 #loader svg{width:136px;opacity:.91;animation:float 4s ease-in-out infinite}
 #loader h1{font:500 clamp(32px,4.2vw,52px)/1.44 var(--song);letter-spacing:.29em;margin:19px 0 0 .29em}
-.loadline{width:194px;height:1.5px;background:#ffffff33;margin:38px 0 17px}.loadline i{display:block;background:#fff7d5;height:100%;width:5%;transition:width .45s}
+.loadline{width:194px;height:1.5px;background:#ffffff33;margin:38px 0 17px}.loadline i{display:block;background:#fff7d5;height:100%;width:0;transition:width .3s}
 #loading{font:13px var(--song);letter-spacing:.16em;color:#fffcf1e0}
 @keyframes float{0%,100%{transform:translateY(-3px) rotate(-4deg)}50%{transform:translateY(3px) rotate(3deg)}}
 #shade{background:linear-gradient(180deg,#03254141,transparent 20%,transparent 66%,#061c2751),radial-gradient(ellipse 55% 50% at 0 0,#0324443b,transparent);transition:opacity .6s}

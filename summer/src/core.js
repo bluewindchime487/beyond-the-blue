@@ -3,8 +3,13 @@ export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export const col=x=>new T.Color(x);
 export const mix=(a,b,t)=>a+(b-a)*t, sat=t=>Math.min(1,Math.max(0,t)), limit=(v,a,b)=>Math.max(a,Math.min(b,v)), mod=(x,r)=>((x%r)+r)%r;
 export const ease=t=>(t=sat(t),t*t*(3-2*t)), ramp=(a,b,x)=>ease((x-a)/(b-a)), tau=Math.PI*2, rad=Math.PI/180;
-export function rng(seed) {
- return ()=>{ seed=seed+0x6D2B79F5|0;let x=seed;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return ((x^x>>>14)>>>0)/4294967296; };
+import {patterns,rng} from './surfacePatterns.js';
+export {rng};
+export function patternTex(key){
+ const [w,h,draw]=patterns[key];
+ const img=window.__tidePrints?.[key];
+ if(img)delete window.__tidePrints[key];
+ return canvasTex(w,h,img?g=>g.putImageData(img,0,0):draw);
 }
 export function hash(i,j){
  let n=Math.imul(i,82471159)^Math.imul(j,19349663);
@@ -24,6 +29,8 @@ export function canvasTex(width,height,draw) {
 const scratchColor=new T.Color(),normal=new T.Vector3(),de=new T.Vector3();
 export const paint=(c,gain=1)=>col(c).multiplyScalar(gain);
 const scratchU=V(),scratchN=V();
+const corners=Array.from({length:8},()=>V());
+let lastColor=-1;
 const AX=V(1), AY=V(0,1), AZ=V(0,0,1);
 export const UP=AY;
 export function standard(options={}){return new T.MeshLambertMaterial({vertexColors:true,...options});}
@@ -34,7 +41,10 @@ export function markWood(status){marking=!!status}
 export class Batch{
  constructor(){this.chip=marking?[]:null;this.p=[];this.c=[];this.n=[];this.i=[];this.st=[]}
  add(p,n,c,ao=1){
-  if(!c?.isColor)c=scratchColor.set(c);
+  if(!c?.isColor){
+   if(c!==lastColor){scratchColor.set(c);lastColor=c}
+   c=scratchColor;
+  }
   this.p.push(p.x,p.y,p.z);this.c.push(c.r*ao,c.g*ao,c.b*ao);this.n.push(n.x,n.y,n.z);
  }
  quad(a,b,c,d,color,shade=1,shB=shade,shC=shade,shD=shade){
@@ -48,7 +58,8 @@ export class Batch{
  }
  box(o,w,h,d,c,X=AX,Y=AY,Z=AZ,ao=1){
   const first=this.p.length/3;
-  const v=(x,y,z)=>o.clone().addScaledVector(X,x*w*.5).addScaledVector(Y,y*h*.5).addScaledVector(Z,z*d*.5);
+  let corner=0;
+  const v=(x,y,z)=>corners[corner++].copy(o).addScaledVector(X,x*w*.5).addScaledVector(Y,y*h*.5).addScaledVector(Z,z*d*.5);
   const A=v(-1,-1,-1),B=v(1,-1,-1),C=v(1,-1,1),D=v(-1,-1,1),E=v(-1,1,-1),F=v(1,1,-1),G=v(1,1,1),H=v(-1,1,1);
   this.quad(A,B,C,D,c,ao*.85).quad(E,H,G,F,c);
   this.quad(D,C,G,H,c,ao,ao,1,1).quad(B,A,E,F,c,ao,ao,1,1);

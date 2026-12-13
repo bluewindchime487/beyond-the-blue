@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import * as T from 'three';
 import {V,col} from './core.js';
 import {herbarium} from './gardenHerbarium.js';
@@ -5,8 +6,7 @@ import {herbarium} from './gardenHerbarium.js';
 // All of the flowers share this compact interleaved format. Position is stored
 // at 40 micrometres, normals are signed bytes and each leaf has its own UVs.
 export function specimen(kind,lod){
- const [n,raw]=herbarium[kind][lod],s=atob(raw),b=new Uint8Array(s.length);
- for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);
+ const [n,raw]=herbarium[kind][lod],b=readMesh(raw,n,14);
  const g=new T.InstancedBufferGeometry(),p=new Float32Array(n*3),normal=new Int8Array(n*3);
  const ink=new Uint8Array(n*4),uv=new Uint8Array(n*2),d=new Int16Array(b.buffer);
  for(let i=0;i<n;i++){

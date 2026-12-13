@@ -4,6 +4,9 @@
   "private": true,
   "description": "盛夏洄游 · A first-person journey through a living summer archipelago",
   "scripts": {
+    "build:site": "node build.cjs --site --out=index.html",
+    "test:phone": "npm run build:site && node qa/mobile-load.cjs",
+    "test:mesh": "node qa/codec.cjs",
     "build": "node build.cjs --out=index.html",
     "test": "npm run build && node qa/accept.cjs",
     "test:touch": "node qa/thumbs.cjs",

@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import {bank,slots} from './musicSamples.js';
 import {makeScore} from './musicScore.js';
 
@@ -14,8 +15,7 @@ const cooldown={tone:.041,foot:.115,bell:.26,chime:.22,shrine:2.5,call:3,click:.
 // The browser can decode its embedded bank differently depending on whether
 // it compensates for codec delay. Locate the calibration pulse once.
 async function unpack(ctx){
- const raw=atob(bank),bytes=new Uint8Array(raw.length);
- for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const bytes=readMesh(await bank);
  const buffer=await ctx.decodeAudioData(bytes.buffer);
  const data=buffer.getChannelData(0),hz=buffer.sampleRate;
  let peak=0;

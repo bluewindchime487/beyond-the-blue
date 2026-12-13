@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import * as T from 'three';
 import {V,limit} from './core.js';
 import {passageIndices} from './passageIndices.js';
@@ -18,8 +19,7 @@ function levels(g,key){
   if(!variants.has(g)){
     const all=[g];
     for(const encoded of passageIndices[key]){
-      const packed=atob(encoded),bytes=new Uint8Array(packed.length);
-      for(let i=0;i<bytes.length;i++)bytes[i]=packed.charCodeAt(i);
+      const bytes=readMesh(encoded);
       all.push(reindex(g,new Uint16Array(bytes.buffer)));
     }
     variants.set(g,all);

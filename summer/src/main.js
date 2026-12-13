@@ -8,10 +8,12 @@ const $=s=>document.querySelector(s);
 const canvas=$('#frame'),loader=$('#loader'),label=$('#loading'),bar=$('.loadline i');
 let canceled=false;
 const waitFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-const names=[[5,'等候第一声蝉鸣'],[14,'铺开海上的铁道'],[23,'把阳光交给海浪'],[34,'循着海风找鲸'],[50,'点亮纸灯笼'],[62,'沿石阶走进树荫'],[79,'等花开满山坡'],[93,'拨响第一只风铃'],[100,'风从海上来了']];
+const names=[[5,'等候第一声蝉鸣'],[14,'铺开海上的铁道'],[23,'把阳光交给海浪'],[34,'循着海风找鲸'],[50,'点亮纸灯笼'],[62,'沿石阶走进树荫'],[79,'等花开满山坡'],[95,'正在准备光影'],[100,'风从海上来了']];
 async function progress(n){
  label.textContent=names.find(x=>x[0]>=n)?.[1]||'夏天到了';
- bar.style.width=n+'%';await waitFrame();
+ const scene=Math.round(.6*n);
+ bar.dataset.scene=scene;
+ bar.style.width=(Number(bar.dataset.assets||0)+scene)+'%';await waitFrame();
 }
 function failed(e){
  canceled=true;
@@ -54,7 +56,7 @@ async function main(){
  loader.style.opacity='.996';
  app.paint();await progress(99);
  await document.fonts.ready;
- for(let i=0;i<5;i++){app.paint();await waitFrame()}
+ for(let i=0;i<(s.mobile?1:5);i++){app.paint();await waitFrame()}
  await progress(100);
  hud.cursor();document.body.classList.replace('priming','ready');loader.style.opacity='0';loader.style.pointerEvents='none';
  setTimeout(()=>loader.hidden=true,1030);

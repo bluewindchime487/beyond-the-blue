@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import * as T from 'three';
 import {V,col} from './core.js';
 const store=new WeakMap(),color=new T.Color();
@@ -5,8 +6,7 @@ export function meshData(entries){
  if(store.has(entries))return store.get(entries);
  const data={};
  for(const [name,[n,lo,unit,encoded]] of Object.entries(entries)){
-  const str=atob(encoded),bin=new ArrayBuffer(str.length),bytes=new Uint8Array(bin);
-  for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);
+  const bytes=readMesh(encoded,n,12),bin=bytes.buffer;
   const fp=new Float32Array(n*3),normal=new Int8Array(n*3),rgb=new Float32Array(n*3);
   const d=new Uint16Array(bin,0,6*n),sn=new Int8Array(bin);
   for(let i=0;i<n;i++){

@@ -1,3 +1,4 @@
+import {readMesh} from './binary.js';
 import * as T from 'three';
 import {V,col,ramp,rng,noise,limit,tau,UP,standard} from './core.js';
 import {stoneKit} from './quarryData.js';
@@ -44,8 +45,7 @@ export const coastTex=()=>[tex(sand),tex(pmap)];
 export function natural(key,i=0){
  const name=key+'_'+i;if(shapes.has(name))return shapes.get(name);
  const [n,lo,scale,b64]=Object.values(stoneKit[key])[i];
- const raw=atob(b64),buf=new ArrayBuffer(raw.length),b=new Uint8Array(buf);
- for(let i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);
+ const b=readMesh(b64,n,14),buf=b.buffer;
  const d=new Uint16Array(buf,0,n*7),sn=new Int8Array(buf);
  let pos=new Float32Array(n*3),norm=new Int8Array(n*3),uv=new Uint16Array(n*2);
  for(let i=0;i<n;i++){
