@@ -1,0 +1,20 @@
+{
+  "name": "beyond-the-blue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive three-dimensional summer rail journey",
+  "scripts": {
+    "build": "node build.cjs --out=index.html",
+    "test": "node build.cjs && node qa/accept.cjs test.html smoke",
+    "lap": "node build.cjs && node qa/lap.cjs test.html lap cinema live"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "playwright": "^1.62.1",
+    "three": "^0.160.1"
+  }
+}
