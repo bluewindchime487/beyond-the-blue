@@ -131,12 +131,12 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
  }
  function stopShow(snapTime=true){
    if(!Number.isFinite(s.skyT))return;
-   s.skyT=away;actionFocus=null;
+   s.skyT=away;
    solar=s.solar;
  }
  function show(){
    // A light cue, never a camera cut. Keep the current eye, heading and lens.
-   if(!['walk','free','flight','tower'].includes(mode)||s.vendor||s.scope||s.chiming)go('bloom');
+   // The time controls also work aboard the train and behind a telescope.
    s.skyT=0;weather=0;s.finaleTime=away;s.petalTime=0;publicEvent=s.solar;
    solarTravel=null;event('petal');aimOnce=0;
    if(prefs.tips)note('风起时，看向海面。',2.45);
@@ -727,8 +727,8 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
    F=limit(F+(s.vendor||actionFocus?0:prefs.view||0)+zoom-(zoomKey?19:0),28,82);
    if(camera.aspect<1){
      const narrow=ramp(.99,.44,camera.aspect);
-     const isHill=mode==='walk'&&near(p,0,-47.5,3.5);
-     const extra=isHill?31.6:s.vendor?.step==='pick'?19:mode==='flight'?30:11.3;
+     const hill=mode==='walk'?ramp(13,3,Math.hypot(p.x,p.z+47.5)):0;
+     const extra=s.vendor?.step==='pick'?19:mode==='flight'?30:mix(11.3,31.6,hill);
      F=limit(F+extra*narrow,36,96);
    }
    if(s.scope){

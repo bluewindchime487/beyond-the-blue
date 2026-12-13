@@ -141,9 +141,44 @@ function dust(parent){
  let f=new T.Points(g,m);f.frustumCulled=false;f.renderOrder=11;parent.add(f);
  return s=>{u.now.value=s.time;u.scale.value=s.pixelH;u.awake.value=ramp(0,1,s.amberTime)*ramp(5,1,s.amberTime)};
 }
+// Keep the hollow shape at long range. The roof is grass on the outside,
+// so a train must be seen against a dark intrados even when stone blocks,
+// mortar, and the individual lamps are outside their useful draw distance.
+function distantVault(scene,frame){
+ const lining=new Batch();
+ const base=col(0x293846),shadow=col(0x101f2b),edge=col(0x42515c);
+ const at=(i,z,r=3.232)=>{
+  const a=Math.PI*(limit(i,0,18)/18-.5);
+  return V(r*Math.sin(a),18+(i<0||i>18?-.07:2.31+r*Math.cos(a)),z);
+ };
+ for(let j=0;j<16;j++){
+  const z=-57-3*j,end=z-3,slot=windows.includes(z-1.5);
+  const openness=Math.exp(-Math.min(j,15-j)*.785);
+  const c=shadow.clone().lerp(base,.31+.51*openness+.17*Number(slot));
+  for(let i=-1;i<19;i++){
+   if(slot&&i>=6&&i<12)continue;
+   const left=i<8?.87:.73;
+   lining.quad(at(i,z),at(i+1,z),at(i+1,end),at(i,end),c,left,left,1,1);
+   if(i<0||i>=18||j%2===1)continue;
+   const arch=end+.256;
+   lining.quad(at(i,arch,3.039),at(i+1,arch,3.039),at(i+1,arch-.244,3.039),at(i,arch-.244,3.039),edge,.55,.55,.28,.28);
+  }
+  lining.quad(at(-1,z),at(-1,end),at(19,end),at(19,z),shadow);
+ }
+ const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+ const proxy=lining.send(scene,mat,false,false);
+ proxy.name='长夏隧道 · 远景内壁';
+ proxy.position.copy(frame.position);proxy.quaternion.copy(frame.quaternion);proxy.scale.copy(frame.scale);
+ proxy.updateMatrix();
+ return (state,full)=>{
+  proxy.visible=!full;
+  mat.color.setRGB(.418+.81*state.daylight,.514+.709*state.daylight,.79+.494*state.daylight);
+ };
+}
 export function makePassage(scene,ctx){
  const hold=new T.Group();hold.name='潮汐回廊';scene.add(hold);
  hold.position.set(39.,6.019-18*1.275,1.35);hold.rotation.y=-Math.PI/2;hold.scale.set(1.765,1.275,1);
+ const lining=distantVault(scene,hold);
  const wet=wetfloor(scene),fog=dust(hold),gem=amberGem(hold);
  const fittings=new T.Group();hold.add(fittings);
  const lighting=makeVaultLight(fittings,ctx),quartz=passageStone('masonry'),portalStone=passageStone('patch',true);
@@ -201,6 +236,7 @@ export function makePassage(scene,ctx){
     const lookingIn=!below&&cam.y<31&&Math.abs(cam.z-1)<6.4
       &&windows.some(z=>Math.abs(cam.x-39+z)<5.1);
     tunnelVault.visible=below||lookingIn;
+    lining(s,below);
     if(tunnelVault.visible)for(const bay of tunnelVault.children){
       bay.visible=below||Math.abs(cam.x-39+bay.position.z)<5.08;
     }

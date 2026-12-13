@@ -122,7 +122,7 @@ export function onScreen(app,sound,prefs){
   const opts=[['sensitivity','转向灵敏度',.28,2.4,.04],['view','视野宽度',-12,12,1]];
   const touch=document.body.classList.contains('touch');if(touch)opts.push(['buttonSize','按键大小',.85,1.19,.01]);
   const keys=touch?[['移动',prefs.hand?'右侧摇杆':'左侧摇杆'],['转动视角',prefs.hand?'左侧滑动':'右侧滑动'],['放大','双指捏合'],['互动','点下方按钮'],['跳跃或升降',prefs.hand?'左下角':'右下角'],['自由飞行','右上纸飞机'],['加速','按住快跑']]:
-    [['移动 · 加速','W A S D  /  Shift'],['跳跃 · 自由飞行','空格  /  V'],['环顾','移动鼠标  /  方向键'],['进入游戏视角','单击画面'],['根据提示互动','E  /  R  /  Q'],['放大 · 拉近','滚轮  /  F'],['上浮 · 下潜','空格  /  Ctrl'],['地图 · 回声册','M  /  J'],['拍照 · 隐藏界面','P  /  H'],['时间 · 声音','T  /  B'],['邀鲸翻身 · 烟花','G  /  X'],['返回 · 退出锁定','Esc']];
+    [['移动 · 加速','W A S D  /  Shift'],['跳跃 · 自由飞行','空格  /  V'],['环顾','移动鼠标  /  方向键'],['进入游戏视角','单击画面'],['根据提示互动','E  /  R  /  Q'],['放大 · 拉近','滚轮  /  F'],['上浮 · 下潜','空格  /  Ctrl'],['地图 · 回声册','M  /  J'],['拍照 · 隐藏界面','P  /  H'],['时光 · 声音','T  /  B'],['看花鲸入夜','Y'],['邀鲸翻身 · 烟花','G  /  X'],['释放鼠标 · 返回','Esc'],['切换鼠标视角','L']];
   pause(()=>{
    declare('漫游设置','THE WAY YOU TRAVEL','help');
    content.innerHTML='<h3>画面精度</h3><div class="choices opts">'+buttons([['','自动',-1],['','畅玩',-2],...qnames.map((n,i)=>['',n,i])],prefs.quality,'quality')+'</div><p id="qualityNote" class="helper">'+(prefs.quality===-2?'优先保证连贯转向与移动。':prefs.quality===-1?'自动匹配画面精度，优先保持流畅。': ['适合轻量设备，降低反射与阴影分辨率。','平衡场景细节和流畅度。','高精度阴影、实时倒影和抗锯齿。','最高约 830 万像素，精细阴影和多重采样。'][prefs.quality])+(s.hz?'　约 '+s.hz+' 帧 / 秒':'')+'</p><div id="deviceLine"></div>'+

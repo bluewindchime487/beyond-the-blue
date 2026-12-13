@@ -57,7 +57,7 @@ export function wireInput(app,nav,ui,prefs,sound){
    });
  }
  const commands={
-   KeyV:()=>nav.soar(),KeyM:()=>ui.map(),KeyJ:()=>ui.album(),KeyB:()=>ui.mute(),KeyP:()=>ui.photo(),
+   KeyY:()=>{if(!Number.isFinite(s.skyT))nav.show()},KeyV:()=>nav.soar(),KeyM:()=>ui.map(),KeyJ:()=>ui.album(),KeyB:()=>ui.mute(),KeyP:()=>ui.photo(),
    KeyH:()=>ui.clean(),KeyT:()=>ui.float('time'),Slash:()=>ui.help(),F1:()=>ui.help(),KeyO:()=>ui.help(),
    KeyE:()=>ui.act(0),KeyR:()=>ui.act(1),KeyQ:()=>ui.act(2),KeyG:()=>nav.whirl?.(),KeyX:()=>nav.scatter?.(),KeyL:()=>requestLock(),
    Digit0:()=>nav.resetZoom(),Numpad0:()=>nav.resetZoom()

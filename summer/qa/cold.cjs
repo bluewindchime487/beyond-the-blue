@@ -22,8 +22,13 @@ check(async({page,report,assert,key,click,shot,get})=>{
  await page.mouse.click(screen*.42,h*.43);await page.waitForTimeout(2000);
  await page.mouse.move(screen*.53,h*.458,{steps:26});await page.waitForTimeout(300);
  await page.mouse.move(screen*.42,h*.43,{steps:26});await page.waitForTimeout(1500);
- await key('t');await page.waitForTimeout(315);
- await click('#floatMenu [data-go=show]',245);
+ if(process.env.DIRECT){
+   await key('y');await page.waitForTimeout(212);
+   assert(await page.evaluate(()=>ART.input.locked&&Number.isFinite(ART.s.skyT)));
+ }else{
+   await key('t');await page.waitForTimeout(315);
+   await click('#floatMenu [data-go=show]',245);
+ }
  await page.waitForFunction(()=>ART.s.skyT>34||!Number.isFinite(ART.s.skyT),null,{timeout:68000});
  const {timeline,pauses,device}=await page.evaluate(()=>({timeline,pauses,device:ART.s.gpu}));
  const n=timeline.length;
