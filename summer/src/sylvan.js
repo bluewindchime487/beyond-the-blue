@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,col,mix,ramp,limit,rng,UP,Batch,standard,tau,canvasTex,noise,sat} from './core.js';
+import {V,col,mix,ramp,rng,UP,Batch,standard,tau} from './core.js';
 import {chronometer} from './chronometer.js';
 import {sculpture,localFrame} from './craft.js';
 import {rockMaterial,natural} from './quarry.js';
@@ -8,7 +8,7 @@ export const RUIN=[8.32,20.047,-84.311,-.637];
 const here=V(...RUIN),ang=RUIN[3],cs=Math.cos(ang),sn=Math.sin(ang);
 function local(x,y,z){return V(here.x+x*cs+z*sn,here.y+y,here.z-x*sn+z*cs)}
 export const centre=local(0,2.19,.081),watch=local(.72,1.963,5.03);
-const env={time:{value:0},light:{value:0},summon:{value:99},invite:{value:99}};
+const env={time:{value:0},sunlight:{value:1},light:{value:0},summon:{value:99},invite:{value:99}};
 function overgrowth(key){
  const m=rockMaterial(key,key==='stone'?.806:.543);
  m.vertexColors=true;m.roughness=.895;m.side=T.DoubleSide;
@@ -197,6 +197,14 @@ function lanterns(scene,ctx){
    vec3 color=mix(vec3(.613,1.36,.113),vec3(1.78,.83,.089),y*.86);
    color=mix(color,vec3(.142,1.166,.877),smoothstep(.71,.85,x)*.69);
    float size=.164+.156*z;
+   if(habit.w==0.){
+      // Edge swarms lift with the same warm current that moves the boughs.
+      float flight=smoothstep(.64,.992,sin(.726*time+position.z*1.117));
+      p.y+=flight*(.37+1.617*y);
+      p.x+=.364*flight*sin(.671*time+z*23.);
+      size+=.067*y;
+      lit+=.119*flight;
+   }
    if(habit.w==1.){
      float age=summon-(position.y-18.)*.372-x*.71;
      float rise=smoothstep(0.,3.51,age)*(1.-smoothstep(4.,10.,age));
@@ -242,7 +250,7 @@ function lanterns(scene,ctx){
   void main(){
     vec2 p=gl_PointCoord-.5;float n=dot(p,p);
     float pixel=exp(-n*431.)*1.65;
-    float glow=.128*exp(-n*37.)+.031*exp(-n*17.);
+    float glow=(.128+.036*focus)*exp(-n*37.)+.043*exp(-n*17.);
     gl_FragColor=vec4(tint*(pixel+glow),1.);
   }`});
  const o=new T.Points(g,sh);o.renderOrder=11;o.layers.set(1);o.frustumCulled=false;o.name='小满 · 逐光的鱼群';scene.add(o);
@@ -253,10 +261,11 @@ function lanterns(scene,ctx){
  };
 }
 function shafts(scene,ctx){
- const B=new Batch(),geo=new T.BufferGeometry(),R=rng(213);
+ const geo=new T.BufferGeometry();
  let ps=[],attr=[],ix=[];
- for(let i=0;i<16;i++){
-   const [x,z,rad]=[[1.15,-63,1.21],[-3.4,-73.56,1.617],[4.87,-79.658,1.34],[7.47,-84.82,2.36],[11.79,-87.35,2.134],[-6.65,-82.3,2.43],[-.83,-95.214,1.18],[.1,-102,1.73],[4.01,-119.01,2.04],[-7.211,-116,1.49],[.09,-122,1.71],[3.36,-92.74,1.08],[106,-10.41,1.37],[123,-8.14,1.14],[134,-12.32,2.12],[116,6.78,1.69]][i];
+ for(let i=0;i<21;i++){
+   const [x,z,rad]=[[1.15,-63,1.21],[-3.4,-73.56,1.617],[4.87,-79.658,1.34],[7.47,-84.82,2.36],[11.79,-87.35,2.134],[-6.65,-82.3,2.43],[-.83,-95.214,1.18],[.1,-102,1.73],[4.01,-119.01,2.04],[-7.211,-116,1.49],[.09,-122,1.71],[3.36,-92.74,1.08],[106,-10.41,1.37],[123,-8.14,1.14],[134,-12.32,2.12],[116,6.78,1.69],
+     [.433,-78.93,1.694],[-1.425,-91.566,1.649],[3.021,-102.314,1.19],[-3.61,-67.811,1.13],[.172,-58.111,1.25]][i];
    const floor=ctx.height(x,z)-.73;
    for(let j=0;j<11;j++){
      let h=j*1.056;
@@ -275,16 +284,17 @@ function shafts(scene,ctx){
  varying vec3 uvw,vpos;attribute vec3 st;
  void main(){uvw=st;vpos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`
- varying vec3 uvw,vpos;uniform float light,time;
+ varying vec3 uvw,vpos;uniform float light,time,sunlight;
  void main(){
    float x=uvw.x-.5,y=uvw.y,a=uvw.z;
    float d=distance(cameraPosition,vpos);
-   float l=exp(-x*x*26.)*smoothstep(.09,.36,y)*(1.-smoothstep(.51,1.,y));
+   float l=exp(-x*x*22.)*smoothstep(.063,.293,y)*(1.-smoothstep(.526,1.,y));
    float w=x+.013*sin(time*.54+a)+.025*sin(.783*time+.38*a);
-   float streak=.022+.039*pow(.5+.5*cos(w*38.+2.*sin(w*32.+time*.34+a)),4.);
+   float streak=.026+.041*pow(.5+.5*cos(w*38.+2.*sin(w*32.+time*.34+a)),4.);
+   streak+=.019*pow(.5+.5*cos(w*116.+.46*sin(w*62.+time*.54+a)),5.);
    streak+=.032*smoothstep(.27,.8,cos(w*25.+a+sin(time*.97+.275*a)));
    l*=streak*smoothstep(.45,3.2,d)*(1.-smoothstep(26.,66.,d));
-   vec3 c=mix(vec3(1.02,1.14,.763),vec3(.058,.26,.54),light);
+   vec3 c=mix(vec3(1.29,1.16,.731)*sunlight,vec3(.049,.168,.324),light);
    gl_FragColor=vec4(c*l,1.);
   }`});
  mat.forceSinglePass=true;const ob=new T.Mesh(geo,mat);ob.layers.set(1);ob.renderOrder=9;scene.add(ob);
@@ -294,6 +304,7 @@ export function makeSylvan(scene,ctx){
  const update=[oldWall,lanterns,shafts].map(fn=>fn(scene,ctx));
  return {update(s){
    env.light.value=Math.max(ramp(1.05,1.813,s.solar),ramp(0,1.2,s.fireflyTime??36)*ramp(14,8,s.fireflyTime??36),ramp(0,1.16,s.ruinTime??36)*ramp(15,9,s.ruinTime??36));env.summon.value=Math.min(35,s.fireflyTime??36);
+   env.sunlight.value=(1.-.87*s.rain)*s.daylight;
    env.time.value=s.time;env.invite.value=Math.min(35,s.ruinTime??36);
    for(const fn of update)fn(s);
  }};

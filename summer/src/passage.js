@@ -1,24 +1,71 @@
 import * as T from 'three';
-import {V,UP,col,mix,ramp,label,Batch,canvasTex,noise,rng,standard,fbm,tau,limit} from './core.js';
+import {V,UP,col,ramp,label,Batch,canvasTex,rng,standard,fbm,tau,limit} from './core.js';
+import {tread,wetStone} from './landform.js';
 import {passageGate} from './passageGate.js';
-import {passageWindow} from './passageWindow.js';
-import {makeVaultLight,passageStone,windows} from './skylights.js';
+import {cornices} from './vaultPortal.js';
+import {vaultIvy} from './vaultIvy.js';
+import {buildTunnel} from './vaultMasonry.js';
+import {makeVaultLight,passageStone,windows,weather} from './skylights.js';
 import {makeRoofGardens} from './roofGardens.js';
-import {stoneDetail,portalBatch,vaultPlants,lensScale} from './passageDetail.js';
-import {passageSpan} from './passageSpan.js';
+import {stoneDetail,lensScale} from './passageDetail.js';
+
 import {sculpture,localFrame} from './craft.js';
 
 function wetfloor(scene){
- const u={now:{value:0},motion:{value:V()},eye:{value:new T.Matrix4()},vault:{value:null},night:{value:0},lastStep:{value:0}};
+ const u={...weather,motion:{value:V()},eye:{value:new T.Matrix4()},vault:{value:null},night:{value:0},lastStep:{value:0}};
  const mat=new T.ShaderMaterial({uniforms:u,
  vertexShader:`varying vec3 p;
  void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
  fragmentShader:`varying vec3 p;uniform sampler2D vault;uniform mat4 eye;uniform vec3 motion;
- uniform float now,night,lastStep;
+ uniform float now,night,lastStep,awake,evening,rain;
  float h(vec2 v){v=fract(v*.1712);v+=dot(v,v.yx+43.72);return fract(v.x*v.y*12.67);}
  float n(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
  void main(){
+   // The warm raised kerb and the blue glassy channel are separate surfaces.
+   // Keep the same tangent and spacing as the shaft grating above.
+   if(p.z>${tread}+.0001){
+     vec2 local=vec2(p.x-95.75,p.z-(${tread}));
+     float z=local.y;
+     float band=smoothstep(1.372,1.39,z);
+     float lane=z<.14?0.:z<.894?1.:z<1.39?2.:3.;
+     float span=lane==0.?.14:lane==1.?.754:lane==2.?.496:.39;
+     vec2 tile=vec2(local.x*(lane==0.||lane==3.?1.24:1.044)+lane*.63,
+                   (z-(lane==0.?0.:lane==1.?.14:lane==2.?.894:1.39))/span);
+     vec2 block=floor(tile+.0001);
+     float variation=h(block+lane*61.);
+     float rough=n(local*vec2(4.,7.));
+     vec2 cut=min(fract(tile),1.-fract(tile))*vec2(.92,span);
+     float aa=min(.072,.45*fwidth(p.x)+.37*fwidth(p.z));
+     float dist=min(cut.x,cut.y)+.008*(rough-.63);
+     float joint=smoothstep(.003-aa,.014+aa,dist);
+     float trim=smoothstep(.009-aa,.014+aa,dist)-smoothstep(.014-aa,.029+aa,dist);
+     float wet=smoothstep(.39,.71,n(.92*local+rough*.16))*(.41+.59*rain);
+     vec3 slate=mix(vec3(.125,.156,.162),vec3(.297,.278,.221),variation);
+     slate=mix(slate,vec3(.344,.338,.298),lane==0.?1.:band*.523);
+     slate*=.682+.33*rough+.23*n(local*43.)+.062*sin(39.*z+rough*13.);
+     float groove=1.-smoothstep(.009-aa,.014+aa,min(abs(z-1.426),abs(z-1.513)));
+     float stud=1.-smoothstep(.014-aa,.029+aa,length(vec2(fract(local.x*.62)-.5,z-.072)));
+     slate=mix(slate,vec3(.739,.436,.134),max(groove,.9*stud));
+     float width=abs(abs(p.x-120.+1.505)-10.5);
+     float sx=abs(width-6.);
+     float grating=.8-.17*cos(17.45*sx)-.17*cos(19.635*(z+1.814));
+     float sun=(1.-smoothstep(.793,1.781,sx))*(1.-smoothstep(.09,1.11,z))*grating;
+     float pool=exp(-.344*sx*sx-.193*z*z);
+     float daylight=max(.21,smoothstep(19.,24.5,abs(p.x-120.)));
+     vec3 blue=vec3(.324,.923,1.04);
+     vec3 light=(.465+.32*daylight)*vec3(.68,.86,.977)+vec3(.269,.158,.037)*pow(1.-abs(sin((p.x-96.)*.5236)),2.);
+     light+=blue*(.48*pool+.96*sun)*(1.-.69*rain);
+     light*=mix(vec3(1.),vec3(.43,.48,.566),night);
+     light+=vec3(.38,.162,.061)*evening*(.53+sun);
+     vec3 tileColor=slate*light*(.48+.52*joint+.31*trim)*(.73+.27*smoothstep(.0,.13,z));
+     vec4 q=eye*vec4(p,1.);
+     vec2 uv=q.xy/q.w;
+     vec3 shade=texture2D(vault,clamp(uv,vec2(.002),vec2(.998))).rgb;
+     float mask=smoothstep(0.,.05,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+     gl_FragColor=vec4(mix(tileColor,shade,(.033+.17*wet)*mask),1.);
+     return;
+   }
    float t=now;
    vec2 st=vec2((p.z+1.51),39.-p.x);
    vec2 stepVec=st-vec2((motion.z+1.51),39.-motion.x);
@@ -36,35 +83,89 @@ function wetfloor(scene){
    vec3 m=texture2D(vault,clamp(uv+slope*vec2(.009,.019)*min(1.,10./depth),vec2(.002),vec2(.998))).rgb;
    float fresnel=pow(1.-abs(normalize(p-cameraPosition).y),2.);
    vec3 c=mix(vec3(.013,.078,.12),m*(vec3(.56,.94,1.02)),edge*(.44+.44*fresnel));
-   vec2 stone=vec2(st.x*1.03,st.y*1.86);
-   stone.x+=mod(floor(stone.y),2.)*.5;
-   float grout=step(min(abs(fract(stone).x-.5),.5),.03);
-   float tile=.21+.44*h(floor(stone));
-   c+=vec3(.02,.039,.058)*tile*(1.-fresnel);
-   float dots=pow(n(st*34.),15.)*(.16+.16*g);
-   c+=vec3(.15,.81,.94)*dots*(1.-fresnel);
-   float dz=min(abs(abs(st.y+81.)-4.5),abs(abs(st.y+81.)-16.5));
-   float sky=exp(-.438*dz*dz);
-   float lens=pow(1.-abs(sin(3.*st.x+.642*t+sin(4.*st.y+.95*t)+n(4.63*st+vec2(.59*t,-.28*t))*1.43)),12.);
-   c=mix(c,c*vec3(.69,.82,.888),.63);
-   c+=sky*vec3(.053,.31,.252)*(.49+.61*g+.496*lens)*(1.-.6*night);
-   c+=vec3(.093,.319,.28)*sky*(1.-fresnel)*.48;
+   // A thin flood over the irregular slate that meets the two dirt paths.
+   // Keep the tread visible at close range, also on the no-reflection tier.
+   vec2 stone=(st+.007*slope)*vec2(1.41,1.03);
+   stone.x+=mod(floor(stone.y),2.)*.51;
+   vec2 mortar=abs(fract(stone)-.5);
+   float aa=max(.002,fwidth(stone.x)+fwidth(stone.y));
+   float grout=smoothstep(.478-aa*.23,.496+aa*.45,max(mortar.x,mortar.y));
+   float tile=.34+.63*h(floor(stone));
+   vec3 bed=vec3(.047,.127,.127)*tile*(1.-grout*.86);
+   c=mix(c,c*vec3(.654,.911,.888),.54)+bed*(1.-fresnel);
+   // Match the sheared light and grating pitch on the wall and water.
+   vec2 ripple=p.xz+.048*slope;
+   float project=abs(ripple.x-120.+1.505);
+   float dz=min(abs(project-4.5),abs(project-16.5));
+   float crosswell=(ripple.y+2.644);
+   float sky=exp(-.51*dz*dz-.124*crosswell*crosswell);
+   float direct=(1.-smoothstep(.901,1.56,dz))*(1.-smoothstep(1.72,2.36,abs(crosswell)));
+   float shade=.81-.126*cos(17.45*project)-.162*cos(19.635*crosswell);
+   float rippleA=sin(st.x*7.31+.819*t+2.68*g)+sin(st.y*5.36-.926*t+3.*slope.x);
+   float rippleB=sin(6.31*st.y+.396*t+1.74*slope.y)+cos(st.x*8.21-.41*t+2.31*g);
+   float lens=.042/(.042+rippleA*rippleA+.32*rippleB*rippleB);
+   vec3 beam=mix(vec3(.028,.185,.267),vec3(.063,.521,.416),1.-night);
+   beam=mix(beam,vec3(.632,.393,.16),evening);
+   c+=beam*(.38*sky+direct*.51*shade)*(.628+.481*g+1.05*lens)*(1.-.685*rain);
+   float edgeStone=min(ripple.y+3.695,.856-ripple.y);
+   c*=(.67+.33*smoothstep(0.,.49,edgeStone))*(.55+.45*smoothstep(.0,.147,-.83-p.z));
+   // The five-ring variant in weatherFoot.gallery replaces this expression.
    c+=vec3(.16,.69,.82)*max(0.,wave)*max(0.,1.-d*.44);
+   // A reflected sundial of rings wakes below the hanging amber.
+   vec2 pin=ripple-vec2(120.,-2.257);
+   float r=length(pin);
+   float clock=.5+.5*sin(16.*atan(pin.x+.000001,pin.y)+.32*t);
+   float wavefront=exp(-27.*abs(r-.415-.138*awake))+.61*exp(-35.*abs(r-.684));
+   float wake=exp(-6.*r)+.326*exp(-2.*r);
+   float gold=(.3+.85*awake)*wavefront*(.43+.57*clock)+wake*(.427+.64*awake);
+   c+=vec3(1.31,.641,.085)*gold;
    gl_FragColor=vec4(c,1.);
  }`});
- const o=new T.Mesh(new T.PlaneGeometry(48.5,4.958),mat);
+ const g=new T.BufferGeometry(),vertices=[],indices=[];
+ for(const [z,h] of [[-4.007,0],[tread,0],[tread,.043],[.951,.043]]){
+   vertices.push(-24.25,-z-1.528,h,24.25,-z-1.528,h);
+ }
+ for(let i=0;i<6;i+=2)indices.push(i,i+2,i+1,i+1,i+2,i+3);
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setIndex(indices);
+ const o=new T.Mesh(g,mat);
  o.name='天光的河';o.position.set(120,6.228,-1.528);o.rotation.x=-Math.PI/2;
  scene.userData.wetfloor=o;scene.add(o);
  return s=>{
   o.visible=s.camera.position.x>68&&s.camera.position.x<174&&Math.abs(s.camera.position.z-1)<18&&s.camera.position.y>6.251&&s.camera.position.y<14.62;
-  u.now.value=s.time;
   u.night.value=1-s.daylight;
   if(s.stepPoint)u.motion.value.copy(s.stepPoint);
-  u.lastStep.value=s.lastStep??-99;
+  u.lastStep.value=s.stepPoint&&wetStone(s.stepPoint.x,s.stepPoint.z)?s.lastStep:-99;
+ };
+}
+// The amber gives off a few drifting, faceted seeds. Their orbit opens on
+// contact and settles slowly back to the normal suspended position.
+function amberMotes(parent){
+ const b=new Batch(),r=rng(378);
+ for(let i=0;i<29;i++){
+   const a=tau*i/29,x=Math.cos(a),z=Math.sin(a);
+   const h=.318*Math.sin(2.59*a)+.078*(r()-.5),radius=.261+.15*r();
+   const p=V(x*radius*.742,h,z*radius),w=.003+.0052*r();
+   const top=p.clone().add(V(0,2.72*w,0)),foot=p.clone().add(V(0,-2.72*w,0));
+   const c=i%3?0xffb138:0xffe994;
+   const ring=t=>p.clone().add(V(Math.cos(t)*w,0,Math.sin(t)*w));
+   for(let k=0;k<3;k++){
+     const q=ring(k*tau/3),t=ring((k+1)*tau/3);
+     b.tri(top,q,t,c,2.32,1.41,.82);b.tri(foot,q,t,c,.38,1.24,.994);
+   }
+ }
+ const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+ const o=b.send(parent,m,false,false);o.matrixAutoUpdate=true;o.renderOrder=16;
+ o.name='长夏隧道 · 琥珀星屑';
+ return (s,p,pulse)=>{
+   o.position.copy(p);
+   o.rotation.set(.287*Math.cos(s.time*.817),s.time*.487+pulse*.87,.34);
+   o.scale.set(.87+pulse*.745,.893+pulse*.65,1.08+pulse*.85);
+   m.opacity=.58+.15*Math.sin(s.time*1.679)+.26*pulse;
  };
 }
 function amberGem(parent){
  const r=rng(30),group=new T.Group();parent.add(group);
+ const glints=amberMotes(parent);
  const geo=new T.IcosahedronGeometry(.284,6);let p=geo.attributes.position;
  for(let i=0;i<p.count;i++){
    let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
@@ -82,9 +183,9 @@ function amberGem(parent){
     float q=pow(max(.0,dot(normalize(vec3(-.37,.68,.49)),reflect(-V,N))),34.);
     float j=.36*sin(lv.z*18.+lv.y*10.);
     float vein=pow(.5+.5*sin(58.*(lv.x+lv.y*.56)+j*5.+2.*sin(lv.y*19.)),7.);
-    vec3 c=mix(vec3(.821,.179,.021),vec3(1.62,.743,.06),e+vein*.11);
+    vec3 c=mix(vec3(.671,.129,.012),vec3(1.58,.697,.044),e+vein*.11);
     c+=q*vec3(2.51,2.25,1.41)+.17*vein;
-    gl_FragColor=vec4(c*(1.+.72*bloom),.24+.56*e+q*.41);
+    gl_FragColor=vec4(c*(1.+.54*bloom),.24+.56*e+q*.41);
    }`});
  const o=new T.Mesh(geo,mat);o.renderOrder=15;group.add(o);
  const traced=new Batch(),color=[0xffe2cc,0xffbac1,0xf7746a,0xffb246];
@@ -114,6 +215,7 @@ function amberGem(parent){
    group.rotation.y=.48*Math.sin(s.time*.5)+Math.min(1,s.amberTime*.29)*tau;
    group.position.set(-2.044,19.26+.107*Math.sin(s.time*1.47)+.38*pulse,-81);
    mat.uniforms.now.value=s.time;mat.uniforms.bloom.value=pulse;
+   glints(s,group.position,pulse);
    sprite.material.opacity=.401+.14*Math.sin(s.time*1.3)+.49*pulse;
  };
 }
@@ -138,7 +240,7 @@ function dust(parent){
    gl_Position=projectionMatrix*v;gl_PointSize=clamp(.067*scale/max(-v.z,.15)*(.313+h.x),1.2,33.);
  }`,
  fragmentShader:`varying vec3 glow;void main(){vec2 q=gl_PointCoord-.5;float n=dot(q,q);gl_FragColor=vec4(glow*(exp(-58.*n)+.134*exp(-13.*n)),1.);}`});
- let f=new T.Points(g,m);f.frustumCulled=false;f.renderOrder=11;parent.add(f);
+ let f=new T.Points(g,m);g.boundingSphere=new T.Sphere(V(0,20,-81),25.47);f.renderOrder=11;parent.add(f);
  return s=>{u.now.value=s.time;u.scale.value=s.pixelH;u.awake.value=ramp(0,1,s.amberTime)*ramp(5,1,s.amberTime)};
 }
 // Keep the hollow shape at long range. The roof is grass on the outside,
@@ -180,24 +282,10 @@ export function makePassage(scene,ctx){
  hold.position.set(39.,6.019-18*1.275,1.35);hold.rotation.y=-Math.PI/2;hold.scale.set(1.765,1.275,1);
  const lining=distantVault(scene,hold);
  const wet=wetfloor(scene),fog=dust(hold),gem=amberGem(hold);
- const fittings=new T.Group();hold.add(fittings);
- const lighting=makeVaultLight(fittings,ctx),quartz=passageStone('masonry'),portalStone=passageStone('patch',true);
- const detail=stoneDetail(),plants=vaultPlants(fittings),banks=[[],[]];
- fittings.traverse(o=>{
-   if(!o.isMesh||!o.geometry.userData.rockShape)return;
-   const part=detail.add(o);
-   if(part.key.startsWith('moss'))banks[+(o.position.z<-81)].push(part);
- });
- const rubble=banks.filter(group=>group.length).map(group=>portalBatch(fittings,group));
- const tunnelVault=new T.Group();hold.add(tunnelVault);
- const roofGardens=makeRoofGardens(scene,ctx,windows.map(z=>39-z));
- const interior={base:quartz,metal:new T.MeshStandardMaterial({vertexColors:true,roughness:.47,metalness:.34})};
- for(let i=0;i<16;i++){
-   const open=windows.includes(-58.5-3*i);
-   let span=sculpture(tunnelVault,open?passageWindow:passageSpan,interior);span.group.position.set(0,18,-58.5-3*i);
-   detail.add(span.parts.stone,open?'bay':'span');
-   for(let ob of Object.values(span.parts))ob.castShadow=false;
- }
+ const lighting=makeVaultLight(scene),portalStone=passageStone();
+ const detail=stoneDetail(),centres=windows.map(z=>39-z);
+ const tunnelVault=buildTunnel(scene,centres,weather),ivy=vaultIvy(scene,ctx,centres,weather);
+ const roofGardens=makeRoofGardens(scene,ctx,centres),trim=cornices(scene);
  const sign=canvasTex(1024,250,(g,w,h)=>{
    g.textAlign='center';g.fillStyle='#fff2c0';g.font='bold 136px "SimSun",serif';g.fillText('长  夏  隧  道',w/2,143);
    g.font='34px Georgia,serif';g.fillText('P A S S A G E    O F    A U G U S T',w/2,215);
@@ -226,20 +314,14 @@ export function makePassage(scene,ctx){
     lighting(s);
     const cam=s.camera.position;
     detail.update(s);ctx.reefDetail?.(s);
-    for(const draw of rubble)draw(s);
-    plants(s);walkway(s);
+    walkway(s);
     hold.visible=cam.z<164&&cam.x>-40;
     const below=cam.x>53&&cam.x<187&&cam.z> -21&&cam.z<26&&cam.y<16.2;
-    roofGardens(cam,s);
-    // Only the three bays directly under an observer at a roof grate need
-    // to be visible from above. Farther away the parapet hides the vault.
-    const lookingIn=!below&&cam.y<31&&Math.abs(cam.z-1)<6.4
-      &&windows.some(z=>Math.abs(cam.x-39+z)<5.1);
-    tunnelVault.visible=below||lookingIn;
-    lining(s,below);
-    if(tunnelVault.visible)for(const bay of tunnelVault.children){
-      bay.visible=below||Math.abs(cam.x-39+bay.position.z)<5.08;
-    }
+    roofGardens(cam,s);trim(cam);
+    const lookingIn=!below&&cam.y<31&&Math.abs(cam.z-1)<7.2
+      &&centres.some(x=>Math.abs(cam.x-x)<5.1);
+    tunnelVault(below||lookingIn,s);ivy(s,below||lookingIn);
+    lining(s,below||lookingIn);
     wet(s);gem(s);fog(s);
  }};
 }
@@ -255,7 +337,7 @@ function buildWalkway(scene,ctx){
  for(let j=0;j<54;j++){
    const x=95.7+.9*(j+.5);
    for(let i=0;i<6;i++){
-     wall.box(V(x,6.166,-3.97+.9*i),.889,.077,.889,col(0x334753).lerp(col(0x86949a),.74*r()));
+     wall.box(V(x,6.166,-3.97+.9*i),.889,.077,.889,col(0x315c65).lerp(col(0x57877f),.61*r()));
    }
  }
  const z=1.172,bronze=0x98704a,slate=0x264149;

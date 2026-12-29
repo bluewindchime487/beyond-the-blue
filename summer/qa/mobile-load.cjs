@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{
   page.on('response',r=>{if(r.url().startsWith('http')){req.push([r.url().split('/').pop().slice(0,80),r.status()]);if(r.status()>=400)errors.push(req.at(-1))}});
   page.on('requestfinished',async r=>{if(r.url().startsWith('http'))try{bytes+=(await r.sizes()).responseBodySize}catch{}});
   await page.addInitScript(()=>{
-   const info=window.__profile={phases:[],links:0,patterns:[]};let last='';
+   const info=window.__profile={phases:[],links:0,patterns:[],overlap:[]};let last='';
    const Base=window.Worker;
    if(Base)window.Worker=class extends Base{
     constructor(...args){super(...args);this.addEventListener('message',e=>{if(e.data?.key)info.patterns.push(e.data.key)})}
@@ -45,7 +45,9 @@ const server=http.createServer((req,res)=>{
    const p=WebGL2RenderingContext.prototype,link=p.linkProgram;
    p.linkProgram=function(...a){info.links++;return link.apply(this,a)};
    const tick=()=>{
-    const val=document.querySelector('.loadline i')?.style.width||'';
+    const line=document.querySelector('.loadline i');
+    const val=line?.style.width||'';
+    if(last!==val&&line)info.overlap.push([Number(line.dataset.scene||0),Number(line.dataset.assets||0)]);
     if(last!==val){info.phases.push([val,Math.round(performance.now()),info.links]);last=val}
     if(document.body?.classList.contains('ready')){info.play=Math.round(performance.now());info.linksAtPlay=info.links;return}
     requestAnimationFrame(tick);
@@ -81,6 +83,13 @@ const server=http.createServer((req,res)=>{
   console.log(name,JSON.stringify({ms:report.play,bytes:report.bytes,programs:report.programs,links:report.linksAtPlay,errors,patterns:report.patterns,gpu:report.gpu,dim:report.dim,gl:report.gl,res:report.res}));
   console.log('load stages',JSON.stringify(report.phases));
   assert.deepEqual(errors,[]);assert.equal(report.gl,0);
+  if(process.env.EARLY){
+    const first=report.phases.find(([,ms,links])=>links>0);
+    assert.ok(first&&parseFloat(first[0])<80,'shader work bunched at the end of construction');
+  }
+  if(process.env.STREAM){
+    assert.ok(report.overlap.some(([scene,bytes])=>scene>=26&&bytes<40),'the festival waited for every model and music sample');
+  }
   if(mobile){
     assert.ok(report.bytes>0&&report.bytes<8500000,'mobile startup downloaded too much');
     assert.ok(report.linksAtPlay<140,'too many shader programs before mobile play');

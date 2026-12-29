@@ -1,3 +1,19 @@
+// Objects with access points have their own garden beds. Do not seed through
+// them even if the island is built before a site's colliders are registered.
+export const lanternWindows=[103.5,115.5,124.5,136.5];
+export function sanctuary(x,z,gap=0){
+  return x>2.06-gap&&x<14.31+gap&&z> -91.36-gap&&z< -76.89+gap;
+}
+export function roofOpening(x,z,gap=0){
+  return Math.abs(z-1.35)<4.9+gap&&lanternWindows.some(slot=>Math.abs(x-slot)<3.3+gap);
+}
+export function protectedSite(x,z,gap=0){
+ if(sanctuary(x,z,gap)||roofOpening(x,z,gap))return true;
+ if(z>362)return true;
+ if((x+26)**2+(z+2)**2<(3+gap)**2)return true;
+ if(Math.abs(x)<.63+gap&&z< -48.1&&z> -111.46)return true;
+ return z>-40-gap&&z<-30+gap&&x>21-gap&&x<41+gap;
+}
 // Survey after the whole scene (including trunks) has registered its solid
 // objects. The rules for beaches, roads and entrances remain in coast.js.
 // A query may cross into the next 4 m cell, so index expanded boxes and

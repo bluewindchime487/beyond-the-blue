@@ -24,7 +24,14 @@ check(async ({page,shot,get,key,click,tick,hold,jump,report,assert})=>{
  '@fish',2,'e',.8,'*koi','@fire',13.77,'*bloom',7.1,'@glade',2.31,'e',1.58,'*firefly','@torii',2,'e',2,'*tide',
  '@ruin',2,'e',3.56,'*ruin','@bench',.73,'*seat','e',1,'*wait','r',1.2,'*cab','e',
  '@firework',2,'x',2,'*burst','@disc',1,'*cafe','e',1,'*disc','@rain',2.6,'*rain');
+ await jump('shore');
+ await page.keyboard.down('w');await tick(.566);await page.keyboard.up('w');await tick(.32);
+ assert.equal((await get()).active[0],'shell');
+ await act('e',2.518,'*skimming');
+ await page.evaluate(()=>{ART.nav.weatherAt(2);ART.tick(12,false)});
+ await page.keyboard.down('w');await tick(1.36);await page.keyboard.up('w');await tick(.13);await snap('glitter');
+ await act('@cicada',1,'e',.5,'*first-song');
  const book=await page.evaluate(()=>ART.hud.stamps);
  console.log(Object.keys(book).length,'stamps',Object.keys(book));report.book=book;
- assert(Object.keys(book).length===21);
+ assert(Object.keys(book).length===24&&book.shell&&book.plankton&&book.cicada);
 },{report:'discover',width:1152,height:648});

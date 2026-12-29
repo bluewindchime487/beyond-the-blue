@@ -10,8 +10,8 @@ export function timber(batch,path,radii,sides,ink,phase){
    // Re-use the same bark samples. Keep the centreline, the collars and the
    // end rings, with fewer steps along branches that never come near the eye.
    const ix=batch.timberLod;
-   const around=sides>=10?6:sides>=6?4:3;
-   const skip=path.length>6?3:2;
+   const around=sides>=10?6:sides>=7?4:3;
+   const skip=path.length>=8?3:2;
    for(let k=0;k<path.length-1;k+=skip){
     const a=start+k*sides,b=start+Math.min(path.length-1,k+skip)*sides;
     for(let j=0;j<around;j++){
@@ -25,10 +25,10 @@ export function timber(batch,path,radii,sides,ink,phase){
   if(!i)side.set(Math.abs(axis.x)<.9?1:0,Math.abs(axis.x)<.9?0:1,0);
   out.crossVectors(side,axis).normalize();side.crossVectors(axis,out);
   for(let j=0;j<sides;j++){
-   const a=j*tau/sides+phase+.081*i;
-   const corrugation=Math.cos(phase*3+j*8.23+.32*i);
+   const a=j*tau/sides+phase+.038*i;
+   const corrugation=.66*Math.cos(phase*3+j*8.23+.26*i)+.38*Math.sin(4*a+.497*i);
    n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(out,Math.sin(a));
-   p.copy(path[i]).addScaledVector(n,radii[i]*(1.+.094*corrugation));
+   p.copy(path[i]).addScaledVector(n,radii[i]*(1.+.127*corrugation));
    batch.add(p,n,bark,(.99+.22*corrugation)*(i===0?.86:1.));
    if(i){
     const b=start+(i-1)*sides+j,e=start+(i-1)*sides+(j+1)%sides;
@@ -36,6 +36,44 @@ export function timber(batch,path,radii,sides,ink,phase){
    }
   }
  }
+}
+
+// Group trees into large static draw calls while changing the index
+// density per trunk. Switching detail on one tree no longer switches the
+// whole hill. Neither vertices nor index arrays are allocated in the loop.
+export function woodDetail(stem,b){
+ const g=stem.geometry,ring=g.index.array,combs=b.stems;
+ const coarse=new ring.constructor(b.timberLod);
+ const index=new T.BufferAttribute(new ring.constructor(ring.length),1).setUsage(T.DynamicDrawUsage);
+ g.setIndex(index);
+ for(let j=0;j<combs.length;j++){
+   const trunk=combs[j],next=combs[j+1];
+   trunk.detail=ring.subarray(trunk.fin,next?.fin??ring.length);
+   trunk.simple=coarse.subarray(trunk.rough,next?.rough??coarse.length);
+ }
+ const prior=V(1e4);
+ let previous=-1;
+ return s=>{
+   if(!stem.visible)return;
+   const eye=s.camera.position;
+   const span=s.cpu?0:s.fast?limit(674/s.camera.fov,9,43):Infinity;
+   if(prior.distanceToSquared(eye)<.16&&span===previous&&!s.force)return;
+   prior.copy(eye);previous=span;
+   let dirty=false;
+   for(const t of combs){
+      const edge=span+(t.high?.74:0);
+      const high=(eye.x-t.x)**2+(eye.z-t.z)**2<edge*edge;
+      if(high!==t.high){t.high=high;dirty=true}
+   }
+   if(!dirty)return;
+   let size=0;
+   for(const t of combs){
+     const use=t.high?t.detail:t.simple;
+     index.array.set(use,size);size+=use.length;
+   }
+   g.setDrawRange(0,size);
+   index.clearUpdateRanges();index.addUpdateRange(0,size);index.needsUpdate=true;
+ };
 }
 
 // All coordinates on the shoots are local to the branch, with diameter one.

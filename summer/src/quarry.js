@@ -1,6 +1,6 @@
 import {readMesh} from './binary.js';
 import * as T from 'three';
-import {V,col,ramp,rng,noise,limit,tau,UP,standard} from './core.js';
+import {V,ramp,rng,noise,tau} from './core.js';
 import {stoneKit} from './quarryData.js';
 import {stoneDetail,portalBatch} from './passageDetail.js';
 import lmap from './cove/lamp.webp';
@@ -50,6 +50,17 @@ export function natural(key,i=0){
  let pos=new Float32Array(n*3),norm=new Int8Array(n*3),uv=new Uint16Array(n*2);
  for(let i=0;i<n;i++){
    for(let k=0;k<3;k++){pos[3*i+k]=lo[k]+scale[k]*d[7*i+k];norm[3*i+k]=sn[14*i+6+k]}
+   if(key==='coast_rocks_02'){
+     // The scan has a flat triangulated skirt. Fold it into the seafloor
+     // without cutting the UVs or breaking the three shared LOD index sets.
+     const x=pos[i*3],z=pos[i*3+2],y=pos[i*3+1];
+     const flank=Math.hypot((x-2.6)/13.6,(z-5)/22.63);
+     const seam=1.21*noise(x*.137+5.3,z*.171)-.604;
+     const rim=ramp(.66,1.07,flank+.172*seam);
+     const fissure=.55-Math.abs(noise(.215*x+.31*z,.247*z-1.72)*2.-1.);
+     const notch=ramp(.23,.54,fissure)*ramp(1.17,3.44,y);
+     pos[i*3+1]=y-4.11*rim-1.73*ramp(1.12,.38,y)+1.04*seam-.63*notch;
+   }
    uv[2*i]=d[i*7+5];uv[2*i+1]=d[i*7+6];
  }
  let index=n>=65536?new Uint32Array(buf,n*14):new Uint16Array(buf,n*14);
@@ -63,7 +74,7 @@ const kinds={
 };
 export function reefs(scene,ctx){
  const rock=rockMaterial('boulders',.69),land=rockMaterial('tide',.85),root=rockMaterial('roots',.69);
- rock.color.setHex(0xbcdbac);land.color.setHex(0xdcf9f5);
+ rock.color.setHex(0xbcdbac);land.color.setHex(0xf1ffff);
  const r=rng(70);
  const lod=stoneDetail(),tiles=[];
  const mantle=new T.Group();mantle.position.set(39.,6.019-18*1.275,1.35);mantle.rotation.y=-Math.PI/2;mantle.scale.set(1.765,1.275,1);scene.add(mantle);mantle.updateMatrixWorld(true);
@@ -82,8 +93,39 @@ export function reefs(scene,ctx){
  for(let side of [-1,1]){
    let z=side>0?-57:-105;
    const shoulder=(x,y,depth,sx,sy,sz)=>{
+     // The exposed southern end is cut into the terrain. Leave its
+     // rock slots empty and preserve the independent downstream seeds.
+     if(x>7.43){r();r();return}
      let o=place('rock_moss_set_01',x,y,z+depth*side,sx,sy,sz,side<0?Math.PI:0,rock,86);
      o.rotation.y+=r()*.75;o.rotation.z=x<0?-.41:.41;
+     // The arch is elliptical in world space. Fit each irregular shoulder
+     // outside the lining in the unscaled portal frame. Do this before the
+     // distance batches and the ivy's relief field read these transforms.
+     if(Math.abs(x)<6){
+       o.updateMatrix();
+       const pos=o.geometry.attributes.position,p=V();
+       let radius=Infinity,front=Infinity;
+       for(let k=0;k<pos.count;k++){
+         p.fromBufferAttribute(pos,k).applyMatrix4(o.matrix);
+         const dy=Math.max(0,p.y-20.31),d2=p.x*p.x+dy*dy;
+         radius=Math.min(radius,d2);
+         if((p.z-z)*side>.247)front=Math.min(front,d2);
+       }
+       const nx=o.position.x,ny=Math.max(0,o.position.y-20.31);
+       const clearance=Math.max(0,3.344-Math.sqrt(radius),3.857-Math.sqrt(front));
+       if(clearance>0){
+         const move=clearance*1.23/Math.max(.001,Math.hypot(nx,ny));
+         o.position.x+=nx*move;o.position.y+=ny*move;
+       }
+     }
+     if(x>5.1){
+       const world=V().copy(o.position).applyMatrix4(mantle.matrixWorld);
+       const bed=ctx.height(world.x,world.z);
+       const k=ramp(5.12,7.39,x);
+       o.position.y-=k*Math.max(0,world.y-bed+.89)/mantle.scale.y;
+       o.scale.x*=1.-k*.43;o.scale.y*=1.-k*.44;
+       o.updateMatrixWorld(true);
+     }
      return o;
    };
    for(let f of [-1,1]){
@@ -109,8 +151,10 @@ export function reefs(scene,ctx){
      shoulder(.845*x,25.42+.34*r()-.037*x*x-1.53*east,-.54,1.1,1.34,.81);
    }
  }
- // Each tide shelf follows one real strata scan. They shelter small sheltered pools.
- const shelf=[[-34,-.249,12,.221,.351,.211,.23],[-17,-.30,10,.162,.25,.18,1.3],[-58,-.34,16,.231,.31,.19,.63],[-76,-.85,12,.443,.72,.46,.753],[11,-.62,8,.49,.51,.32,-.45],[44,-1.24,377,.45,.6,.52,.24],[-2,-.45,378,.22,.42,.31,-.3],[39,-.621,380,.232,.385,.14,-.2],[-21,-.376,375,.49,.71,.55,.33],[-43,-1.48,360,.83,.98,.674,1.43]];
+ // Break the tide line into individual outcrops, leaving the berth open.
+ const shelf=[[-37.57,-.539,15.49,.202,.441,.142,-.46],[-17,-.30,10,.162,.25,.18,1.3],[-58,-.34,16,.231,.31,.19,.63],[-76,-.85,12,.443,.72,.46,.753],[11,-.62,8,.49,.51,.32,-.45],[44,-1.24,377,.45,.6,.52,.24],[-2,-.45,378,.22,.42,.31,-.3],[39,-.621,380,.232,.385,.14,-.2],[-21,-.376,375,.49,.71,.55,.33],[-43,-1.48,360,.83,.98,.674,1.43]];
+ shelf.push([90,-.465,22.84,.347,.663,.223,.72],[116,-.637,30.4,.33,.687,.413,-.23],
+ [136,-.588,28.36,.409,.819,.276,2.35],[149,-.616,20.71,.315,.772,.241,1.646]);
  for(let q of shelf)place('coast_rocks_02',...q,land,193);
  for(let i=0;i<9;i++){
    let s=4.3+r()*6;

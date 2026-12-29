@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {V,col,Region,markWood,mod,limit,mix,ease,ramp,sat} from './core.js';
-import {createLine,buildBridge,CAR,RAIL,SPAN} from './track.js';
+import {V,col,Region,markWood,mod} from './core.js';
+import {createLine,buildBridge,CAR,SPAN} from './track.js';
 import {createCoast,drawTerrain,loamLight} from './coast.js';
 import {createTrain} from './train.js';
 import {createSea} from './sea.js';
@@ -18,11 +18,13 @@ import {makeHarbour} from './harbour.js';
 import {makeGarden} from './garden.js';
 import {makePilot} from './pilot.js';
 import {makeSylvan} from './sylvan.js';
+import {makeTidePool} from './tidepool.js';
 import {makeSailing} from './sailing.js';
 import {makeWeather} from './weather.js';
 import {makeVeranda} from './veranda.js';
 import {makeUtilities} from './utility.js';
 export async function createWorld(canvas,progress=()=>{},bus={}){
+ const stages=window.__tideStages||[];
  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent);
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,stencil:false,antialias:false,preserveDrawingBuffer:false});
  renderer.setClearColor(0xabdeed);
@@ -38,25 +40,45 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
  await progress(13);
  const train=createTrain({renderer,sky,ground:ctx});
  scene.add(...train.cars);
- buildBridge(scene,region,line,ctx);
+ const prepared=await window.__tideSurvey?.();
+ ctx.prepared=!!prepared;
+ buildBridge(scene,region,line,ctx,prepared?.bridge);
  await progress(19);
- const sea=createSea({renderer,scene,bathymetry:ctx.waterMap(mobile?1024:2048),span:SPAN});
+ const sea=createSea({renderer,scene,bathymetry:ctx.waterMap(mobile?1024:2048,prepared?.chart),span:SPAN,patterns:prepared?.patterns});
  scene.add(sea.mesh);
  await progress(25);
- drawTerrain(scene,ctx);
+ drawTerrain(scene,ctx,prepared?.ground);
  await progress(34);
- // The parser is now finishing the island meshes and music while the
- // train and coastline are already in memory. No late data is read above.
- await window.__tideAssets;
+ // Build the whale and stations while the inland meshes are still arriving.
+ await stages[0];
  const migration=makeMigration(scene);
  const parallel=renderer.extensions.has('KHR_parallel_shader_compile');
  const rig=lighting(scene),film=createCinema(renderer,camera,scene,sea);
+ // Start linking the common sea, sky and whale programs while the later
+ // mesh groups are arriving. We use the real film target, light set and
+ // material objects so that the final pass can reuse these exact programs.
+ let coastReady=null;
+ if(parallel&&mobile){
+   const batch=new T.Group(),seen=new Set();
+   for(const o of [sea.mesh,sky.mesh,migration.whale,migration.ray]){
+     o.traverse(node=>{
+       if(node.material&&!seen.has(node.material)){
+         seen.add(node.material);batch.children.push(node);
+       }
+     });
+   }
+   renderer.setRenderTarget(film.image);
+   try{coastReady=renderer.compileAsync(batch,camera,scene)}
+   finally{batch.children.length=0;renderer.setRenderTarget(null)}
+ }
  const acts=[];
  let pelagic=null,diveReady=null;
  function oceanDepth(){return pelagic||(pelagic=makePelagic())}
  markWood(true);
- acts.push(makePlatforms(scene,ctx));await progress(39);
+ acts.push(makePlatforms(scene,ctx,prepared?.platforms));await progress(39);
+ await stages[1];
  acts.push(makeFestival(scene,ctx));markWood(false);await progress(44);
+ await stages[2];
  if(mobile){
   // The guide and dive share a sculpture. Neither is used on land.
   let pilot;
@@ -72,28 +94,32 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
   acts.push(makePilot(scene,{...ctx,pelagic}));
  }
  await progress(51);
- const sailing=makeSailing(scene,ctx);acts.push(sailing);
+ const sailing=makeSailing(scene,ctx);acts.push(sailing,makeTidePool(scene,ctx));
  const vending=makeVending(scene,ctx);acts.push(vending);
+ await stages[3];
  acts.push(makePassage(scene,ctx));await progress(54);
  acts.push(makeShrine(scene,ctx));
  reefs(scene,ctx);
  markWood(true);acts.push(makeHarbour(scene,ctx));markWood(false);await progress(59);
+ await stages[4];
  acts.push(makeSylvan(scene,ctx));
  acts.push(makeVeranda(scene,ctx));
  window.__tideStop?.();
- // assemble sites
  await progress(62);
+ await stages[5];
  ctx.gardenArches=[[V(96,6.3,1.35),-Math.PI/2],[V(144,6.3,1.35),Math.PI/2]];
  acts.push(makeGarden(scene,ctx));acts.push(makeUtilities(scene,ctx));
  acts.push(makeWeather(scene,ctx));
  await progress(79);
- const s={mobile,camera,fleet:[],mode:'walk',time:0,solar:0,sun:V(),horizon:col(0),fog:col(0),daylight:1,warmth:0,wind:.51,quality:2,speed:14,travel:-86,focus:V(),force:true,track:0,cabin:false,dimmer:1,door:0,stop:-1,dive:false,diveTime:0,callTime:Infinity,finaleTime:Infinity,skyT:Infinity,recital:0,chimeTime:Infinity,fishTime:Infinity,wellTime:Infinity,amberTime:Infinity,pulse:Infinity,shrineTime:Infinity,ringTime:Infinity,rain:0};
+ const s={mobile,camera,fleet:[],mode:'walk',time:0,solar:0,sun:V(),horizon:col(0),fog:col(0),daylight:1,warmth:0,wind:.51,quality:2,speed:14,travel:-86,focus:V(),force:true,track:0,cabin:false,dimmer:1,door:0,stop:-1,dive:false,diveTime:0,callTime:Infinity,finaleTime:Infinity,skyT:Infinity,recital:0,chimeTime:Infinity,fishTime:Infinity,shellTime:Infinity,wellTime:Infinity,amberTime:Infinity,pulse:Infinity,shrineTime:Infinity,ringTime:Infinity,rain:0};
  function resize(w=innerWidth,h=innerHeight,q=s.quality,mul=1){
   let ratio=q===3?Math.max(2,devicePixelRatio):devicePixelRatio;
-  let d=Math.min(ratio,[1.64,1.85,1.92,2.1][q],Math.sqrt([8.1e5,1.68e6,2.98e6,8.30e6][q]/(w*h)),Math.min(renderer.capabilities.maxTextureSize,6144)/Math.max(w,h))*mul;
+  s.dense=!!s.denseGPU&&s.auto&&s.budget===2&&q===0;
+  const autoArea=s.dense?1.54e6:8.1e5;
+  let d=Math.min(ratio,[1.64,1.85,1.92,2.1][q],Math.sqrt([autoArea,1.68e6,2.98e6,8.30e6][q]/(w*h)),Math.min(renderer.capabilities.maxTextureSize,6144)/Math.max(w,h))*mul;
   camera.aspect=w/h;camera.updateProjectionMatrix();
   renderer.setSize(Math.max(4,Math.floor(w*d)),Math.max(4,Math.floor(h*d)),false);
-  film.size(canvas.width,canvas.height,q);
+  film.size(canvas.width,canvas.height,q,s.dense);
   s.quality=q;s.force=true;s.pixelH=canvas.height;
  }
  function setTrack(){
@@ -136,7 +162,10 @@ export async function createWorld(canvas,progress=()=>{},bus={}){
     materials.add(o.material);items.push(o);
    }
   });
-  const chunk=new T.Group(),jobs=[diveReady];
+  // Pre-link the two displaced-water variants before the first footstep.
+  // They are mutually exclusive with the calm surfaces in the scene graph.
+  for(const obj of acts)if(obj.variants)items.push(...obj.variants);
+  const chunk=new T.Group(),jobs=[coastReady,diveReady];
   const textures=mobile?[]:[...readyMaps()];let next=0;
   renderer.setRenderTarget(film.image);
   try{

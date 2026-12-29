@@ -24,10 +24,16 @@ function encode(raw,n,width){
  const value=d.length<a.length?'!1'+d.toString('base64'):'!0'+a.toString('base64');
  return value.length<raw.length?value:raw;
 }
-async function entries(){
+// Only code reachable from the current entry point can contribute to the
+// first download. Artists keep retired Blender exports next to their studies.
+function used(){
+ const meta=require('esbuild').buildSync({entryPoints:['src/main.js'],write:false,bundle:true,metafile:true,external:['three'],loader:{'.webp':'empty','.woff2':'empty'}}).metafile;
+ return new Set(Object.keys(meta.inputs).filter(name=>name.startsWith('src/')).map(name=>name.slice(4)));
+}
+async function entries(files=used()){
  const records=[];
  const record=(file,raw,n=0,width=0)=>records.push({file,raw,n,width});
- for(const file of fs.readdirSync('src').sort()){
+ for(const file of [...files].sort()){
   if(!file.endsWith('.js')||!fs.readFileSync('src/'+file,'utf8').startsWith('// Evaluated in Blender'))continue;
   const col=(await import('./src/'+file))[file.slice(0,-3)];
   for(const [n,,,raw] of Object.values(col))record(file,raw,n,12);
@@ -43,4 +49,4 @@ async function entries(){
  record('pelagicSculpt.js',sculpt.facets);
  return records;
 }
-module.exports={entries,encode};
+module.exports={entries,encode,used};

@@ -123,6 +123,21 @@ function booth(o){
  // opaque cloth, lit from within, with separate frames and lattice battens.
  const rice=paint(0xffedca,.68);
  roof.cob(0,1.37,-2.179,4.055,2.33,.041,rice);
+ // From the beach it is the reverse side that catches the afternoon sun.
+ // A timber dado, backlit lattice and three different printed fans.
+ post.cob(0,.485,-2.216,4.072,.613,.054,slats);
+ for(const h of [.791,1.667,2.542])post.cob(0,h,-2.229,4.09,.062,.061,frame);
+ for(let k=-3;k<=3;k++)post.cob(k*.648,1.663,-2.231,.049,1.796,.06,frame);
+ for(let k=-2;k<=2;k++)post.cob(k*.805,.465,-2.255,.043,.581,.031,frame);
+ const image=[1,0,2,5,4,3][j],y=1.688;
+ post.cob(0,y,-2.286,1.356,1.423,.054,frame);
+ post.cob(0,y,-2.316,1.253,1.319,.014,C.bamboo);
+ print.sign('fan'+image,0,y,-2.329,-1.196,1.26);
+ for(const side of [-1,1]){
+   const x=side*1.626;
+   print.patch('flag'+j,3,4,(u,v)=>V(x-.382*(u-.5),y+1.248*(v-.5),-2.284-.054*Math.sin(v*4.6+.74*side)*(1-v)),{flutter:.011});
+   post.cob(x,y+.643,-2.286,.55,.037,.041,edge);
+ }
  for(let i=0;i<18;i++){
     const x=(i-8.5)*.223;
     post.cob(x,.55,-2.143,.213,.884,.06,random()>.43?C.cedar:edge,.73);

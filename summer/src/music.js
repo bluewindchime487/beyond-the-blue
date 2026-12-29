@@ -200,7 +200,7 @@ function studio(ctx,{buffer,lag},beds=textures(ctx)){
   nearRecord=s.recordOn&&!ritual&&!sub&&!sail?near(30.1,-39.73,4.12,19):0;
   if(nearRecord>0&&!wasRecord&&full)hit('vinyl','stone',now+.1,.081,1.28,0,.08);
   wasRecord=nearRecord>0;
-  worldQuiet=!!(sub||cave>.73);
+  worldQuiet=!!(sub||cave>.73||s.cicadaTime<3.27);
   const veil=(1-.39*shrine-.16*wet)*(1-.26*woods);
   loud('music',!full||ritual?0:veil*(1-nearRecord)*(1-.16*sub),initial?.038:full&&!ritual?.41:.09);
   loud('cue',full&&ritual?.92:0,full?.061:.083);
@@ -359,6 +359,25 @@ function studio(ctx,{buffer,lag},beds=textures(ctx)){
    case 'splash':
     fx('splash',.155,0,between(.83,1.21),-.25,'water');
     fx('swish',.091,.12,.79,.33,'water');
+    break;
+   case 'cicada':{
+    const at=azimuth(arg.x,arg.z);
+    fx('cicada',.117,0,1.18,at,'air',1.29);
+    fx('wings',.086,1.41,1.476,at,'air',.51);
+    fx('canopyCicada',.066,3.04,.968,-at*.6+.14,'air',2.342);
+    fx('wings',.058,8.09,1.551,at,'air',.53);
+    break;
+   }
+   case 'shell':
+    fx('swish',.095,0,.42,-.236,'water');
+    fx('drip',.126,.134,1.49,-.27,'echo');
+    fx('whale',.093,.33,1.31,.23,'echo');
+    fx('splash',.094,1.29,1.71,-.59,'water');
+    fx('swish',.069,1.74,1.32,.14,'water');
+    fx('splash',.072,2.68,1.54,.52,'water');
+    fx('splash',.084,4.44,1.63,.35,'water');
+    fx('swish',.061,5.09,1.11,-.33,'water');
+    fx('splash',.065,6.26,1.42,-.68,'water');
     break;
    case 'call':
     clocks.deep=now+24;

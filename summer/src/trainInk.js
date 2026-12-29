@@ -1,6 +1,6 @@
 // Enamel and paper ephemera for the summer service. All vector art is drawn
 // once into an atlas and shared by the three carriages.
-import * as THREE from 'three'
+import {printing} from './atlas.js'
 
 const cream='#ffefca', navy='#13365c', white='#fffbea', ocean='#155d98', gold='#efbd60',jade='#078784',coral='#eb6141'
 export const stationNames=[['汐见','SHIOMI','しおみ'],['灯屿','TOMOSHIBI','ともしび']]
@@ -115,10 +115,8 @@ export function travelPrint(g,w,h,type=1){
  g.restore()
 }
 
-export function lettering(){
- const sheet=document.createElement('canvas')
- sheet.width=sheet.height=2048
- const g=sheet.getContext('2d',{alpha:true})
+export const lettering=()=>printing('car',2048,2048,paintCarriages)
+export function paintCarriages(g){
  const areas={}
  function paint(label,x,y,w,h,ink){
   areas[label]=[x/2048,1-(y+h)/2048,(x+w)/2048,1-y/2048]
@@ -235,6 +233,5 @@ export function lettering(){
   fill(0,0,w,h,navy);fill(3,3,w-6,h-6,gold);fill(6,6,w-12,h-12,navy)
   font(43,49,73,''+(j+1),cream);font(43,101,22,'A  B',gold)
  })
- const tex=new THREE.CanvasTexture(sheet);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8
- return {areas,tex}
+ return areas
 }

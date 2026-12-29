@@ -1,6 +1,8 @@
 import * as T from 'three';
-import {V,UP,mix,limit,ramp,mod,smooth,rad,distXZ,tau,sat} from './core.js';
+import {V,UP,mix,limit,ramp,mod,smooth,distXZ,tau,sat} from './core.js';
 import {centre,watch} from './sylvan.js';
+import {perch} from './noonday.js';
+import {wetStone} from './landform.js';
 import {stationAt} from './coast.js';
 import {byId,nearest,timetable} from './itinerary.js';
 import {courtyardSong} from './refrain.js';
@@ -48,22 +50,26 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
    if(feet>0||rise>0){
      feet+=rise*dt-7.45*dt*dt;rise-=14.9*dt;
      if(feet<=0){
-       const w=mode==='walk'&&p.y<.09;
-       if(rise< -2.34)event('foot',mode==='cabin'?'train':w?'water':s.zone==='pier'?'wood':s.zone==='station'?'stone':'grass');
+       const w=mode==='walk'&&(p.y<.09||s.inTunnel>.15&&wetStone(p.x,p.z));
+       if(rise< -2.34)event('foot',mode==='cabin'?'train':w?'water':s.zone==='pier'?'wood':s.zone==='station'||s.inTunnel>.15?'stone':'grass');
        feet=0;rise=0;bob=.81;
-       s.stepPoint.copy(p);s.lastStep=s.time;if(w){s.splashTime=0;s.footId=1-(s.footId||0)}
+       s.stepPoint.copy(p);s.lastStep=s.time;if(w){surfStep();s.splashTime=0;s.footId=1-(s.footId||0)}
      }
    }
    s.jump=feet;
  }
  Object.assign(s,{zone:'bloom',inTunnel:0,timeScale:prefs.rate??1/120,timeDir:1,twirlAt:-30,dialFire:-5,stepPoint:V(0,-2,0),lastStep:-10,
   shrineTime:away,ruinTime:away,recordOn:false,fireflyTime:away,petalTime:away,skyT:away,
-  finaleTime:away,pulse:away,wellTime:away,ringTime:away,amberTime:away,fishTime:away,
+  finaleTime:away,pulse:away,wellTime:away,ringTime:away,amberTime:away,fishTime:away,shellTime:away,cicadaTime:away,
   chimeTime:away,callTime:away,splashTime:away,recordTime:away,anchor:0});
  const event=(name,arg)=>sound.event?.(name,arg);
  const song=courtyardSong(s,world,ui,event);
  let scopeReturn=null;
  const cue=(id,replace)=>{ui.stamp?.(id,replace)};
+ let hasPlankton=false;
+ function surfStep(){
+   if(!hasPlankton&&p.y<-.021&&s.solar>1.64){cue('plankton');hasPlankton=true}
+ }
  function note(text,sec){ui.note?.(text,sec)}
  const lookAt=(a,b)=>{
    const e=facing(look.copy(b).sub(a));
@@ -504,6 +510,12 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
      });
      if(!drifting||amberStop>0)add('keepCross','走向出口',()=>{amberStop=0;passedAmber=true;drifting=true;actionFocus=null});
   }
+  if(near(p,perch.x,perch.z,2.76)&&Math.abs(p.y+eye-perch.y)<2.25){
+    add('cicada',s.cicadaTime<8.86?'听，树梢响了':'听初蝉',()=>{
+      if(s.cicadaTime<8.86)return;
+      s.cicadaTime=0;event('cicada',perch);cue('cicada');
+    });
+  }
   if(near(p,8.32,-84.31,8.67)){
     add('ruin',s.ruinTime<12?'虹鱼洄游中':'转动观潮盘',()=>{
       if(s.ruinTime<12)return;
@@ -538,6 +550,12 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
     s.ringTime=0;event('chime');cue('bell');gaze(V(27.48,15.514,-35.9),49,3.17,V(26.47,14.967,-34.13));
   });
   if(near(p,26,-34.65,4.24)&&p.z>-37.39)add('compose','写一段风铃',listenToWind);
+  if(near(p,-27.54,13.66,2.428)){
+     add('shell',s.shellTime<9.64?'听，飞鱼掠过浪尖':'听海螺',()=>{
+       if(s.shellTime<9.64)return;
+       s.shellTime=0;cue('shell');event('shell');
+     });
+  }
   if(p.x< -13.6&&p.x> -38&&p.z>4.4&&p.z<26||p.y<.08&&p.z<120&&p.z> -4){
     add('dive','潜入海里',()=>fade(submerge,'blue'),'鲸与浮光');
     if(p.z<27)add('sail','登上帆船',()=>fade(castOff,'blue'),'随鲸出海');
@@ -664,10 +682,10 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
      bob=mix(bob,sat(step/(dt+.0001)*.39),smooth(8.3,dt));
      if(walked>k&&feet<.01){
        walked%=k;
-       const type=mode==='cabin'?'train':mode==='tower'?'stone':s.inTunnel>.15||p.y<.078?'water':p.y<1.55?'sand':s.zone==='pier'?'wood':stationAt(p.x,p.z)!==-1?'stone':'grass';
+       const type=mode==='cabin'?'train':mode==='tower'?'stone':s.inTunnel>.15?(wetStone(p.x,p.z)?'water':'stone'):p.y<.078?'water':p.y<1.55?'sand':s.zone==='pier'?'wood':stationAt(p.x,p.z)!==-1?'stone':'grass';
        event('foot',type);s.stepPoint.copy(p);s.lastStep=s.time;
        if(type==='water'){
-         s.splashTime=0;s.footId=1-(s.footId||0);
+         surfStep();s.splashTime=0;s.footId=1-(s.footId||0);
        }
      }
    }
@@ -751,7 +769,7 @@ export function traveller(world,sound,ui,prefs={motion:true,view:0}){
    s.whaleTime=wt+dt*glide*(1.-.845*(s.recital||0));
    s.whaleTurn=(s.whaleTurn??0)+dt*(s.recital>.56?1.43:1.)*(1.-ramp(0,.59,impulse)*ramp(7.14,6.58,impulse));
    if(mode==='dive')s.diveTime+=dt;
-   for(let k of ['callTime','ruinTime','finaleTime','ringTime','wellTime','fishTime','chimeTime','amberTime','shrineTime','pulse','splashTime','fireflyTime','recordTime','petalTime']){
+   for(let k of ['callTime','ruinTime','finaleTime','ringTime','wellTime','fishTime','shellTime','cicadaTime','chimeTime','amberTime','shrineTime','pulse','splashTime','fireflyTime','recordTime','petalTime']){
     if(Number.isFinite(s[k]))s[k]+=dt;
    }
    if(s.finaleTime>19.56&&Number.isFinite(s.finaleTime)){

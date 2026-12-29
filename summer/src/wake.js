@@ -9,7 +9,19 @@ export function createWakes(u) {
   const heads=vectors(), paths=vectors(), bounds=vectors();
   const frustum=new THREE.Frustum(), matrix=new THREE.Matrix4(), region=new THREE.Sphere();
   u.fleetCount={value:0};u.heads={value:heads};u.paths={value:paths};u.bounds={value:bounds};
-  return ({fleet,camera,time,quality})=>{
+  // The skiff is steered freely, independently of the optional elliptical fleet.
+  const skiff=new THREE.Vector4(),helm=new THREE.Vector4();
+  u.skiff={value:skiff};u.helm={value:helm};
+  return ({fleet,camera,time,quality,race,mode})=>{
+    if(mode==='sail'&&race){
+      const {loc,yaw,speed,rudder}=race;
+      skiff.set(loc.x,loc.z,Math.sin(yaw),Math.cos(yaw));
+      helm.set(THREE.MathUtils.smoothstep(speed,.32,8.3),rudder*.22,Math.min(speed*.96,11),1);
+    }else{
+      const yaw=-.577+.062*Math.sin(time*.297);
+      skiff.set(-31.65,19.63,Math.sin(yaw),Math.cos(yaw));
+      helm.set(0,0,0,camera&&Math.hypot(camera.position.x+31.65,camera.position.z-19.63)<90?1:0);
+    }
     u.fleetCount.value=0;
     if(!fleet||quality<1||!camera)return;
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -35,7 +47,40 @@ export function createWakes(u) {
 
 export const wakeGLSL=/*glsl*/ `
   uniform int fleetCount;
+  uniform vec4 skiff,helm;
   uniform vec4 heads[${limit}], paths[${limit}], bounds[${limit}];
+
+  // Short, curling bow wave and two lacy ribbons sweeping past the cockpit.
+  // The transom wake bends toward the previous heading when the rudder turns.
+  vec4 skiffWash(vec2 p,vec4 n,float footprint){
+    vec2 r=p-skiff.xy, side=vec2(skiff.w,-skiff.z);
+    float aft=-dot(r,skiff.zw), run=aft+3.44;
+    float speed=helm.x;
+    if(run<-.33||run>8.+2.31*helm.z)return vec4(0.);
+    float bend=max(.0,aft-.92);
+    float x=dot(r,side)-helm.y*bend*bend/(5.8+.51*bend);
+    float width=abs(x);
+    if(width>2.6+.39*run)return vec4(0.);
+    float tail=smoothstep(1.8,3.82,aft);
+    float age=run/(8.+2.31*helm.z);
+    float fringe=(.096*n.z+.069*n.w+.076*n.y)*(.46+age);
+    float seam=width-.85*smoothstep(-.33,2.4,run)-.182*run-.15+fringe;
+    float jet=width-.636-.193*bend+.8*fringe;
+    float eddy=sin(4.27*run-t*(2.7+.71*helm.z)+.41*n.w);
+    float lace=smoothstep(-.71,.93,.34*n.x+.31*n.z+.59*n.y+.16*eddy);
+    float envelope=speed*smoothstep(-.33,.83,run)*(1.-smoothstep(.23,1.,age));
+    float wing=exp2(-pow2(seam/(.69+.83*age)));
+    float crest=sin(8.74*seam-.82*n.z)*wing;
+    float transom=exp2(-pow2(jet/(.29+.65*age)))*tail;
+    float flow=exp2(-pow2(x/(.86+.083*bend)))*tail*exp2(-.13*bend);
+    float w=.127+.27*age+.39*footprint;
+    float edge=exp2(-pow2(seam/w));
+    float foam=(.37+.82*lace)*edge+.45*lace*transom+(.086+.42*lace)*flow+.18*wing*lace;
+    float hull=length(vec2(width*.91,(aft+.05)*.318));
+    float moored=(1.-smoothstep(1.03,1.32,hull+.064*n.z))*(1.-speed);
+    vec2 slope=(sign(x)*side+.24*skiff.zw)*envelope*(.145*crest+.09*transom);
+    return vec4(slope,envelope*foam+.18*moored*lace,envelope*(.58*wing+flow+.45*transom));
+  }
 
   // Returns a surface slope, aerated fraction and turbulent scattering.
   // At most a handful of projected disks survive the CPU frustum test.

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,ramp,mix,limit,rng,smooth,sat,tau,mod,distXZ,col,UP} from './core.js';
+import {V,ramp,mix,limit,rng,smooth,sat,distXZ} from './core.js';
 import {localFrame,sculpture} from './craft.js';
 import {cutter} from './cutter.js';
 const abs=Math.abs,sin=Math.sin,cos=Math.cos,sq=Math.sqrt;
@@ -81,8 +81,9 @@ function skiff(scene){
     p.vertexShader='varying vec3 plank;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplank=position;');
     p.fragmentShader='varying vec3 plank;\n'+p.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      float q=sin(plank.x*73.+.98*sin(plank.z*1.571));
-      float mottled=.94+.056*q+.079*cos(298.*plank.x+.71*sin(plank.z*2.98+q));
+      vec3 board=plank.z< -2.75?plank.yzx:plank;
+      float q=sin(board.x*73.+.98*sin(board.z*1.571));
+      float mottled=.94+.056*q+.079*cos(298.*board.x+.71*sin(board.z*2.98+q));
       diffuseColor.rgb*=mottled;
     `);
  };
@@ -97,12 +98,14 @@ function skiff(scene){
  const pointer=new T.Mesh(new T.ConeGeometry(.016,.083,4),new T.MeshBasicMaterial({color:0xb92328}));pointer.rotation.x=Math.PI/2;pointer.position.set(0,.005,.035);
  const south=pointer.clone();south.position.z=-.035;south.rotation.x=-Math.PI/2;south.material=new T.MeshBasicMaterial({color:0x19424a});
  face.add(pointer,south);compass.add(bowl,face);compass.rotation.x=-.422;
+ const rudder=localFrame(group,0,0,-2.842);
+ rudder.add(parts.tiller);parts.tiller.position.z=2.842;
  const spray=boatSpray(group);
  function apply(pos){
   group.position.copy(pos.loc);
   group.rotation.set(pos.pitch,pos.yaw,pos.bank,'YXZ');
   group.updateMatrixWorld();
-  W.rotation.z=pos.rudder*1.76;
+  W.rotation.z=pos.rudder*1.76;rudder.rotation.y=-.436*pos.rudder;
   face.rotation.y=-pos.yaw;
  }
  return {group,apply,update(s,pos){
@@ -116,7 +119,7 @@ function skiff(scene){
     else{
      group.position.set(startX,.071*sin(2.16*s.time),startZ);
      group.rotation.set(.021*sin(1.43*s.time),-.577+.062*sin(s.time*.297),.033*cos(.637*s.time),'YXZ');
-     W.rotation.z=0;
+     W.rotation.z=0;rudder.rotation.y=.129*sin(.72*s.time);
     }
     pulse.value=s.time;wind.value=s.wind+(s.sailSpeed||0)/14;
     spray(s);

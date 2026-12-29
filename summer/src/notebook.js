@@ -10,7 +10,7 @@ export const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchP
 const key='tides-of-summer-2';
 const save=(k,data)=>{try{localStorage.setItem(k,JSON.stringify(data))}catch{}};
 export const loadPrefs=()=>Object.assign({controls:'auto',hand:false,buttonSize:1,edgeSprint:true,drag:false,rate:1/120,tips:false,quality:-1,sound:'full',motion:true,sensitivity:1,invert:false,view:0,assist:false,autowalk:false},storage(key+'-prefs',{}),{quality:storage(key+'-render-v3',-1)});
-const shortcuts={tune:'tune',lens:'tower',bench:'bench',roll:'bloom',spark:'firework',disc:'disc',petal:'show',amber:'tunnel',melon:'melon',soda:'soda',ticket:'station',song:'dive',tower:'tower',goldfish:'fish',light:'fire',firefly:'glade',shrine:'torii',rain:'rain',ruin:'ruin',bell:'garden',sail:'sail'};
+const shortcuts={shell:'shell',plankton:'plankton',cicada:'cicada',tune:'tune',lens:'tower',bench:'bench',roll:'bloom',spark:'firework',disc:'disc',petal:'show',amber:'tunnel',melon:'melon',soda:'soda',ticket:'station',song:'dive',tower:'tower',goldfish:'fish',light:'fire',firefly:'glade',shrine:'torii',rain:'rain',ruin:'ruin',bell:'garden',sail:'sail'};
 const times=[['sun','晴昼',0],['dusk','夕照',.843],['dusk','暮色',1.395],['night','星夜',2]];
 const moods=[['wave','原声与音乐','full'],['quiet','只听环境','ambient'],['off','静音','mute']];
 const qnames=['轻盈','均衡','精细','极致'];
@@ -178,6 +178,9 @@ export function onScreen(app,sound,prefs){
    if(id==='fire'){nav.finale();return}
    if(id==='rain'){if(!nav.rainGoal)nav.weatherAt(null);nav.go('bloom');return}
    if(id==='tower'){nav.go('beacon');nav.setView(-6,326.02,-6,20.6,333,69);return}
+   if(id==='shell'){nav.go('shore');nav.setView(-26.05,12.66,-27.51,.832,13.68,62);return}
+   if(id==='plankton'){nav.go('shore');nav.weatherAt(2);return}
+   if(id==='cicada'){nav.go('forest');nav.setView(-3.623,-67.693,-4.369,21.022,-68.3764,34);return}
    if(id==='fish'){nav.go('pier');nav.setView(-50.29,8.23,-51.57,2.85,9.1);return}
    if(id==='soda'){nav.go('station');nav.setView(52.813,-.11,52.813,8.73,-1.55);return}
    if(id==='melon'){nav.go('garden');nav.setView(33.14,-33.41,34.47,13.86,-32.35);return}

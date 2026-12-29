@@ -43,6 +43,22 @@ void spine(inout vec3 p,inout vec3 n){
  n=normalize(mat3(forward,up,right)*n);
 }
 `;
+export const fanManta=/*glsl*/`
+void silk(inout vec3 p,inout vec3 n){
+ float a=abs(p.z)*1.8182,period=clock*1.53-2.31*a+1.8*p.x;
+ float stroke=sin(period),turning=cos(period);
+ float offset=a*a*.228*stroke;
+ float slope=.4145*a*(2.*stroke-2.31*a*turning)*sign(p.z);
+ n=normalize(vec3(n.x-.41*a*a*turning*n.y,n.y,n.z-slope*n.y));
+ p.y+=offset;
+ p.z*=1.-.158*a*stroke*stroke;
+ // The tail moves several beats behind the shoulders.
+ if(coat.y==4.){
+   float tail=smoothstep(.18,.78,-p.x);
+   p.z+=.104*tail*sin(.973*clock+6.3*p.x);
+   p.y+=.068*tail*sin(1.48*clock+5.9*p.x);
+ }
+}`;
 function smoother(k){return k*k*k*(k*(6*k-15)+10)}
 // A full turn flows from the head to the flukes. Zero velocity and acceleration
 // at the endpoints avoid any discontinuity on repeated circuits.
@@ -69,9 +85,11 @@ export function choreograph(){
    const flightTime=s.whaleTime??t;
    const distance=flightTime*5.6+.83*sin(flightTime*.47)+2.71*sin(flightTime*.19);
    at(distance,C);go.copy(current(distance,0));
-   const adj=(stay-16.33);
-   const x=mix(C.x,-20.77+stay*1.29,st);
-   const z=mix(C.z,66.62+5.*sin(stay*.143),st);
+   // On phones the same arc recedes along Z at the second crest,
+   // leaving room for the flukes without turning or zooming the camera.
+   const recede=s.mobile?ramp(5.,23.,stay):0.;
+   const x=mix(C.x,-20.77+stay*(1.29-.682*recede),st);
+   const z=mix(C.z,66.62+5.*sin(stay*.143)+13.2*recede,st);
    const y=mix(C.y,38.47+4.21*sin(stay*.31+.14)-10.51*ramp(10,18,stay)*ramp(29,21,stay),st)+1.43*sin(t*.522);
    const yaw=Math.atan2(-go.z,go.x),pitch=Math.asin(go.y);
    let angle=yaw+localAngle(yaw,.211*sin(stay*.335)+.173)*st;
@@ -107,10 +125,15 @@ export function choreograph(){
    for(let j=14;j>=0;j--)A[j].copy(A[j+1]).addScaledVector(D[j+1],-.02).addScaledVector(D[j],-.02);
    // A companion ray uses its own path below the whale, banking gently away
    // when their two silhouettes overlap from the meadow.
-   let rise=sin(.22*t);
-   p.set(-44.+6.7*sin(t*.322),-8.2+4.61*cos(t*.411),-20.-9.5*sin(t*.179)).applyAxisAngle(vertical,angle);
+   let rise=sin(.216*t-.21);
+   // A second depth plane on the first pass leaves negative space between
+   // the pale belly and the companion even on a tall phone held upright.
+   const close=s.mobile?1.-ramp(1.8,7.8,flightTime):0.;
+   p.set(-45.-6.95*cos(t*.29)+close*14.6,-11.21+6.2*rise-4.96*close,
+     6.4-8.8*cos(t*.153)+17.65*close).applyAxisAngle(vertical,angle);
    f.group.position.copy(w.group.position).add(p);
-   f.group.position.y=Math.max(f.group.position.y,11.7);
-   f.group.rotation.set(-.33-.48*sin(t*.47),angle+.57*cos(t*.243),.204*sin(.31*t),'YXZ');
+   f.group.position.y=Math.max(f.group.position.y,10.7);
+   const twirlRay=tau*smoother(limit((mod(t+4.96,23.15)-10.3)/5.64,0,1));
+   f.group.rotation.set(-.753+.276*sin(t*.39)+twirlRay,angle-.21+.287*cos(t*.24),.283*sin(.416*t+.35),'YXZ');
  };
 }

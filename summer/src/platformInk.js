@@ -1,4 +1,4 @@
-import * as T from 'three'
+import {printing} from './atlas.js'
 import {printTools,whale,gull,flower,stationNames,travelPrint} from './trainInk.js'
 const ink='#173854',sea='#108982',clay='#de6246',paper='#fff8df',milk='#fffcf0',blue='#24628e',gold='#f3be55'
 const serif='"Noto Serif SC", "Songti SC", SimSun, serif'
@@ -67,12 +67,12 @@ function guide(g){
  gull(g,211,241,33,milk);gull(g,166,216,24,milk)
  fill(12,753,605,46,ink);font(313,778,21,'H I G H    T I D E   •   海 岸 环 线',milk)
 }
-export function stationInk(){
- const c=document.createElement('canvas');c.width=3584;c.height=2048
- const g=c.getContext('2d',{alpha:true}),areas={}
+export const stationInk=()=>printing('station',3584,2048,paintStation)
+export function paintStation(g,W,H){
+ const areas={}
  function paint(name,x,y,w,h,fn){
   g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip()
-  fn(w,h);g.restore();areas[name]=[x/c.width,1-(y+h)/c.height,(x+w)/c.width,1-y/c.height]
+  fn(w,h);g.restore();areas[name]=[x/W,1-(y+h)/H,(x+w)/W,1-y/H]
  }
  const {fill,round,font,stroke,poly,swell}=printTools(g)
  for(let i=0;i<2;i++){
@@ -152,6 +152,5 @@ export function stationInk(){
   whale(g,255,245,378,sea,blue)
   font(259,380,51,'盛 夏 洄 游',ink,700,serif)
  })
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
- return {tex,areas}
+ return areas
 }

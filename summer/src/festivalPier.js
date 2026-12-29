@@ -178,6 +178,7 @@ export function pier(parent,studio,ctx){
  for(const s of [-1,1]){
    timber.cob(7.91*s,-.269,12.5,.245,.343,27,0x97634b);
    timber.cob(0,-.251,12.5+13.386*s,15.6,.343,.211,0x94674a);
+   for(const offset of [3.63,7.64])timber.cob(s*offset,-.287,12.5,.307,.221,26.81,0x774632);
    for(let i=0;i<8;i++){
      const z=-.6+3.72*i;
      for(const q of [3.63,7.64]){
@@ -185,7 +186,15 @@ export function pier(parent,studio,ctx){
        timber.rod(x,-4.67,z,x,-.26,z,.229,aged,12,.242);
        for(const h of [-.52,-.82,-1.95])timber.rod(x,h-.032,z,x,h+.032,z,.259,ox,12);
        timber.rod(x,-4.85,z,x,-1.82,z,.238,0x47525b,12,.244);
-       if(i<7)timber.beam(x,-1.87,z,x,-.349,z+2.49,.109,.152,0x815942);
+       // Knee braces lock into a post and the underside of the stringer.
+       // Stop the short shore bays above the sand instead of cutting through it.
+       const floor=ctx.height(x-49,z)-2.05, foot=Math.max(-1.78,floor+.146);
+       if(foot<-.706){
+         const run=Math.min(1.57,(-.23-foot)*1.13);
+         for(const sign of [-1,1])if(i+sign>=0&&i+sign<8)
+            timber.beam(x,foot,z,x,-.227,z+run*sign,.148,.174,0x80523b);
+         timber.rod(x,foot-.079,z,x,foot+.004,z,.247,ox,12);
+       }
      }
      if(s===1)timber.cob(0,-.39,z,15.77,.29,.279,copper);
    }

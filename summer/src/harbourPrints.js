@@ -1,15 +1,18 @@
 // Pigments and lettering dry together on one atlas. Registration boxes are in
 // vertical pixels because the shared cloth tessellator uses a 2048-unit square.
-import * as T from 'three';
-import {canvasTex,tau} from './core.js';
+import {printing} from './atlas.js';
+import {tau} from './core.js';
 import {printTools,gull,whale,flower} from './trainInk.js';
 
 const cream='#fff5d9',foam='#fffbe8',navy='#193653',jade='#068987',blue='#175886',gold='#fac667',red='#d95636',amber='#cc8d42';
 const serif='"Noto Serif SC", "Yu Mincho", SimSun, serif';
 const sans='Bahnschrift, "Microsoft YaHei", Arial, sans-serif';
 export function harbourPrints(){
-  const keys={};
-  const map=canvasTex(3456,2048,(g,W,H)=>{
+  const {tex:map,areas:keys}=printing('harbour',3456,2048,paintHarbour);
+  return {map,keys};
+}
+export function paintHarbour(g,W,H){
+    const keys={};
     const {fill,round,font,stroke,poly,swell}=printTools(g);
     function panel(name,x,y,w,h,draw){
       keys[name]=[x*H/W,y,w*H/W,h];
@@ -221,6 +224,5 @@ export function harbourPrints(){
       font(238,448,48,'海 洋 文 库',cream,700,serif);font(238,516,25,'O C E A N   L I B R A R Y',gold);
       for(let j=0;j<3;j++)swell(81,549+j*10,318,7,'#93b5c7');
     });
-  });
-  map.anisotropy=8;return {map,keys};
+    return keys;
 }

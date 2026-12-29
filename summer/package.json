@@ -6,6 +6,10 @@
   "scripts": {
     "build:site": "node build.cjs --site --out=index.html",
     "test:phone": "npm run build:site && node qa/mobile-load.cjs",
+    "test:shore": "node qa/shell.cjs && node qa/starlit.cjs",
+    "test:book": "node qa/memories.cjs && node qa/noon.cjs",
+    "test:parallel": "node qa/chart.cjs && node qa/garden-check.cjs",
+    "test:whale": "node qa/whale-check.cjs",
     "test:mesh": "node qa/codec.cjs",
     "build": "node build.cjs --out=index.html",
     "test": "npm run build && node qa/accept.cjs",

@@ -1,13 +1,16 @@
 // One stable budget per scene. Ignore isolated compilation/transition stalls and
 // use a longer promotion window so camera turns don't make the renderer oscillate.
 export function flow(app,prefs){
- const modes=[[0,.608],[0,.802],[0,.977]];
  const gl=app.renderer.getContext(),detail=gl.getExtension('WEBGL_debug_renderer_info');
  const gpu=detail?gl.getParameter(detail.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
  app.s.gpu=(gpu||'WebGL 2').replace(/^ANGLE \(([^,]+), /,'').replace(/ \(0x[\da-fA-F]+\).*| Direct3D.*|, OpenGL.*/,'');
  const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|Android|Mali|Adreno/.test(navigator.userAgent+' '+gpu);
  const software=/SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render Driver|WARP Renderer|softpipe/i.test(gpu);
  app.s.software=software;
+ // Increase image area only for the top auto level on hardware with headroom.
+ // An actual slow frame history still demotes it to the same small buffers.
+ app.s.denseGPU=!mobile&&!software&&/\bRTX\b|GTX 1[67]|\bRX [56-9]\d\d\d|Arc\b|Apple M[1-9]|Radeon Pro/i.test(gpu);
+ const modes=[[0,.608],[0,.802],[0,app.s.denseGPU?1:.977]];
  const initial=software?0:mobile?1:2;
  let level=initial,limit=2,quiet=0,hold=0,slow=0,timer=0,frames=[];
  const safeLighting=s=>s.whaleStory>3&&s.whaleStory<32||Number.isFinite(s.skyT)||Number.isFinite(s.finaleTime);

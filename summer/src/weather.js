@@ -86,9 +86,9 @@ export function makeWeather(scene,ctx){
  const arc=sunbow(ctx.sky.mesh,u);
  const pass=waterContact(scene),rainUpdate=makeRain(scene,ctx,pass),feet=makeFoot(scene,pass);
  let idle=true;
- return {update(s){
+ return {variants:pass.variants,update(s){
    const rain=sat(s.rain||0);
-   const dry=rain<=.002&&!(s.splashTime<1.26);
+   const dry=rain<=.002&&!(s.splashTime<(s.solar>1.41?1.94:1.26));
    if(idle&&dry)return;
    idle=dry;
    pass.u.wxRain.value=rain;pass.u.wxScreen.value=s.pixelH||720;

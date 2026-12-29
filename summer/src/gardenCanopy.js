@@ -1,35 +1,81 @@
 import * as T from 'three';
-import {V,rng,tau,col,canvasTex,limit,ramp,UP} from './core.js';
+import {V,rng,tau,canvasTex,limit,UP} from './core.js';
+import {leafMask} from './gardenLight.js';
 import {pairedMaterial,air} from './gardenWind.js';
 
-// These are only the long-distance and shadow silhouettes of the sprays.
-// Each tree has a 3-D structure in all passes, including the sea reflection.
+// Cut four different branch silhouettes at runtime. R encodes the way a
+// blade folds, G the colour of that flush, B the light on its parent twig.
+// They use the same atlas in the moving canopy, reflections and sun pass.
 function silhouettes(){
  const r=rng(16018);
- const map=canvasTex(768,768,g=>{
+ const map=canvasTex(1024,1024,g=>{
+   const paint=(v,b,h)=>'rgb('+Math.floor(255*v)+','+Math.floor(255*b)+','+Math.floor(255*h)+')';
+   function stem(x,y,X,Y,width){
+     g.strokeStyle='rgb(57,39,14)';g.lineWidth=width;
+     g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();
+   }
+   function blade(x,y,b,L,w,light,warm,spray){
+      g.save();g.translate(x,y);g.rotate(b);
+      const l=.41*L;
+      g.fillStyle=paint(light,warm,spray);
+      g.beginPath();g.moveTo(0,0);
+      g.bezierCurveTo(l,-w,L*.62,-w*.88,L,0);
+      g.bezierCurveTo(L*.669,w*.83,l,w*.92,0,0);
+      g.fill();
+      g.fillStyle=paint(light*1.17,warm,spray);
+      g.beginPath();g.moveTo(0,0);
+      g.bezierCurveTo(l,-w,L*.62,-w*.88,L,0);
+      g.quadraticCurveTo(l,-.18*w,0,0);g.fill();
+      g.restore();
+   }
    for(let j=0;j<4;j++){
-     g.save();g.translate((j%2+.5)*384,(Math.floor(j/2)+.5)*384);
-     for(let k=0;k<21;k++){
-       let a=k*2.399963+.34*r(),d=Math.sqrt((k+.35)/21)*(84+42*r());
-       const x=Math.cos(a)*d,y=Math.sin(a)*d;
-       g.strokeStyle='#584739';g.lineWidth=2.6;g.beginPath();g.moveTo(0,0);g.lineTo(x,y);g.stroke();
-       for(let i=0;i<15;i++){
-         let b=i*2.39996+tau*r()*.147;
-         let w=24+24*r(),h=w*(.21+.22*r()),z=r()*28.;
-         g.save();g.translate(x+Math.cos(b)*z,y+Math.sin(b)*z);g.rotate(b);
-         let tone=Math.floor(47+145*r()+47*(.5-y/340));
-         g.fillStyle='rgb('+tone+','+Math.floor(254*r())+',94)';
-         g.beginPath();g.moveTo(-w*.18,0);
-         g.bezierCurveTo(.11*w,h,.54*w,h*.91,w,0);
-         g.bezierCurveTo(.54*w,-h*1.08,.11*w,-h,-w*.18,0);g.fill();g.restore();
+     g.save();g.translate((j%2+.5)*512,(Math.floor(j/2)+.5)*512);
+     // Alternating laterals, not a circle of evenly spaced tips. The
+     // blades at each end are smaller, younger and more translucent.
+     const shoots=[];
+     const root=119+31*r();
+     const tip=(j===1?.32:j===0?-.28:.09)*116;
+     stem(0,root,tip,-153,3);
+     for(let k=0;k<19;k++){
+       const side=k%2?-1:1,dist=(k+r()*.8)/19;
+       const reach=(.53+.47*Math.sin(Math.PI*(.17+.77*dist)))*(113+r()*61);
+       const x=tip*dist+side*reach*(k<16?1:.64);
+       const y=128-dist*299+(r()-.61)*61;
+       const px=tip*dist*.83,py=root-(root+153)*dist*.79;
+       const hx=px*.49+x*.51,hy=py*.63+y*.37;
+       stem(px,py,hx,hy,2.42);stem(hx,hy,x,y,1.8);
+       const flush=.18+.54*r()+.11*dist,reflect=.21+.59*r();
+       for(let a=0;a<5;a++){
+         const f=(a+.38+.56*r())/5;
+         const X=px+(x-px)*f;
+         const Y=py+(y-py)*f;
+         const A=Math.atan2(y-py,x-px)+((a%2?1:-1)*(.31+1.08*r()));
+         const extent=23+r()*35;
+         let u=X+Math.cos(A)*extent,v=Y+Math.sin(A)*extent;
+         const bound=Math.max(1,Math.abs(u)/192,Math.abs(v)/201);
+         u/=bound;v/=bound;
+         stem(X,Y,u,v,1.25);
+         shoots.push([X,Y,u,v,flush+.19*(r()-.5),reflect+.18*(r()-.5)]);
+       }
+     }
+     for(const [x,y,u,v,flush,warm]of shoots){
+       const b=Math.atan2(v-y,u-x);
+       for(let i=0;i<11;i++){
+         const t=(i+.6*r())/11,s=i%2?-1:1;
+         const a=b+s*(.41+.58*r()+.71*(1.-t))+.13*(r()-.5);
+         const len=(16+19*r())*(1.-.31*t);
+         const z=.196+.543*r()+.159*t;
+         blade(x+t*(u-x),y+t*(v-y),a,len,len*(j===2?.239:.309)+.6*r(),z,warm*.854+.144*r(),flush);
        }
      }
      g.restore();
    }
  });
- map.colorSpace=T.NoColorSpace;map.anisotropy=2;
+ map.wrapS=map.wrapT=T.RepeatWrapping;
+ map.colorSpace=T.NoColorSpace;map.anisotropy=2;map.premultiplyAlpha=true;
  return map;
 }
+
 function templates(){
  const r=rng(630698),fine={p:[],n:[],t:[],u:[],i:[]},coarse={p:[],n:[],t:[],u:[],i:[]};
  function add(g,q,n,v,w,exposure,seed,tip){
@@ -48,59 +94,64 @@ function templates(){
  function leaf(base,L,N,angle,length,width,light){
    const W=V().crossVectors(N,L).normalize().applyAxisAngle(L,angle);
    const face=V().crossVectors(L,W).normalize();
-   const head=N.clone().addScaledVector(L,.237).addScaledVector(face,.786).normalize();
+   const head=N.clone().addScaledVector(L,.237).addScaledVector(face,.635).normalize();
    const tilt=.149+.245*r(),lean=.17*(r()-.5),curl=.046+.023*r(),seed=tau*r();
    const point=(x,y,z,scale)=>{
-     let P=base.clone().addScaledVector(L,x*length).addScaledVector(W,width*(y+x*x*lean)).addScaledVector(face,length*(z-tilt*x*x));
-     let normal=head.clone().addScaledVector(W,.214*y).addScaledVector(L,.17*x);
+     const P=base.clone().addScaledVector(L,x*length).addScaledVector(W,width*(y+x*x*lean)).addScaledVector(face,length*(z-tilt*x*x));
+     const normal=head.clone().addScaledVector(W,.214*y).addScaledVector(L,.17*x);
      return add(fine,P,normal,x,y,scale*light,seed,x);
    };
    const b=point(0,0,0,.786);
-   point(.303,-1.31,.026,.91);point(.317,1.34,.027,1.02);
-   point(.641,-1.325,.016,1.045);point(.662,1.267,.018,1.11);
+   point(.421,-1.12,.024,.91);point(.411,1.038,.027,1.06);
    point(.493,0,curl,1.012);point(1,0,-.039,1.19);
-   fine.i.push(b,b+1,b+5,b,b+5,b+2,b+1,b+3,b+5,b+2,b+5,b+4,b+3,b+6,b+5,b+4,b+5,b+6);
+   fine.i.push(b,b+1,b+3,b,b+3,b+2,b+1,b+4,b+3,b+2,b+3,b+4);
  }
- // Each distal spray has a stem and five lateral twigs carrying alternately
- // mounted leaves. The folded blade keeps its ridge as the tip shivers.
- const count=36;
- for(let j=0;j<count;j++){
-   const a=j*2.399963+r()*.242,y=1.-2.*(j+.19+.62*r())/count;
-   const R=Math.sqrt(1.-y*y),N=V(R*Math.cos(a),y,R*Math.sin(a));
-   const X=V().crossVectors(UP,N).normalize(),Y=V().crossVectors(N,X).normalize();
-   const d=.224+.079*r(),o=N.clone().multiplyScalar(d);
-   o.y*=.82;
-   const light=.81+.141*N.y+.133*r();
-   const p=o.clone().multiplyScalar(.34);
-   stem(V(0,0,0),p,.0064);stem(p,o,.0048);
-   for(let k=0;k<6;k++){
-     const b=tau*(k+r()*.37)/6;
-     const D=X.clone().multiplyScalar(Math.cos(b)).addScaledVector(Y,Math.sin(b));
-     const L=N.clone().multiplyScalar(.43+.436*r()).add(D).normalize();
-     const branch=o.clone().addScaledVector(L,.076+.063*r());
-     const side=V().crossVectors(L,N).normalize();
-     stem(o,branch,.0025);
-     for(let h=0;h<6;h++){
-       let ab=h<5?(h%2?1:-1):0,where=.49+h*.102;
-       const u=o.clone().lerp(branch,where);
-       const v=L.clone().addScaledVector(side,ab*(.62+r()*1.27)).addScaledVector(UP,.073-.538*r()).normalize();
-       const length=.044+.048*r(),width=length*(.191+r()*.134);
-       leaf(u,v,N,(r()-.5)*1.73,length,width,light*(.881+.271*r()));
-     }
+ // Bent sprays have a continuous crown even on a phone. First three
+ // cover all axes. Later sprays fill the outline with uneven tiers of
+ // buds. Only complete whorls are removed from the distant mesh.
+ const fan=(a,pitch,roll,d,w,h,c,light)=>{
+   const D=V(Math.cos(a),0,Math.sin(a));
+   const X=V(-D.z,0,D.x);
+   const Y=D.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(UP,Math.sin(pitch));
+   X.applyAxisAngle(Y,roll);
+   const N=V().crossVectors(X,Y).normalize();
+   const mid=Y.clone().multiplyScalar(d);
+   const C=N.clone().multiplyScalar(-.193*h);
+   const vars=[];
+   for(const [x,y]of [[-1,-1],[1,-1],[1,1],[-1,1],[0,0]]){
+     const P=mid.clone().addScaledVector(X,x*w).addScaledVector(Y,y*h);
+     if(y)P.addScaledVector(C,x*.43+y*.274+1.26);
+     let axis=P.clone().addScaledVector(Y,.09).addScaledVector(UP,.096).normalize();
+     let k=add(coarse,P,axis,(c%2+.503+.493*x)*.5,(Math.floor(c/2)+.503+.493*y)*.5,light+.077*y,a,.353+.311*y);
+     vars.push(k);
    }
-   // Tilt the low-resolution fans around the same distribution of nodes.
-   for(let f=0;f<(j%3===1?0:2);f++){
-     const A=f?N:X,B=f?Y.clone().addScaledVector(X,.53).normalize():Y;
-     const out=o.clone().addScaledVector(N,.053);
-     const diam=.178+.066*r();
-     const cell=Math.floor(4*r());
-     for(let i=0;i<4;i++){
-       let x=i===0||i===3?-.987:.987,y=i<2?-.987:.987;
-       const q=out.clone().addScaledVector(A,x*diam).addScaledVector(B,y*diam);
-       const axis=N.clone().addScaledVector(A,.42*x).addScaledVector(B,.42*y).normalize();
-       const id=add(coarse,q,axis,(cell%2+.5+.5*x)*.5,(Math.floor(cell/2)+.5+.5*y)*.5,light,a,.34);
-       if(i===3)coarse.i.push(id-3,id-2,id-1,id-3,id-1,id);
-     }
+   for(let i=0;i<4;i++)coarse.i.push(vars[i],vars[(i+1)%4],vars[4]);
+ };
+ fan(.214,.229,-.14,.048,.511,.546,0,.87);
+ fan(1.963,1.122,.47,.027,.478,.491,1,.88);
+ fan(3.413,.88,-.732,.059,.524,.481,2,.827);
+ for(let j=0;j<15;j++){
+   const a=j*2.399963+.19*r(),dip=Math.sin(j*4.04)*.742+.168;
+   const span=j<6?.241:.171;
+   fan(a,dip,(r()-.5)*1.641,.248+.112*r(),span*(1.+.42*r()),span+.072*r(),j%4,.871+.12*r()+.079*dip);
+ }
+ // True ridged leaves on curved twig tips sit just outside the layered
+ // sprays. Per-leaf flutter keeps the leading edge lively close to the eye.
+ for(let j=0;j<21;j++){
+   const a=j*2.399963+r()*.218;
+   const N=V(Math.cos(a),.25+1.07*Math.sin(j*3.923),Math.sin(a)).normalize();
+   const X=V().crossVectors(UP,N).normalize();
+   const L=N.clone().addScaledVector(UP,-.12-.436*r()).normalize();
+   const tip=N.clone().multiplyScalar(.458+.073*r());
+   const knee=tip.clone().addScaledVector(L,-.134);
+   const light=.85+.147*N.y+.198*r();
+   stem(knee.clone().multiplyScalar(.29),knee,.0035);stem(knee,tip,.0018);
+   for(let h=0;h<9;h++){
+     const t=(h+.381)*.104,s=h===8?0:h%2?-1:1;
+     const p=knee.clone().lerp(tip,t);
+     const v=L.clone().addScaledVector(X,s*(.44+r()*1.43)).addScaledVector(UP,.23-.561*r()).normalize();
+     const length=.045+.047*r(),width=length*(.197+r()*.112);
+     leaf(p,v,N,(r()-.5)*1.521,length,width,light*(.883+.271*r()));
    }
  }
  function geometry(g){
@@ -122,19 +173,16 @@ void grow(out vec3 pos,out vec3 N){
  mat2 yaw=turn(a);
  vec3 v=position;
  float wind=zephyr(foot,a);
+#ifndef DISTANT_FAN
  float distanceToEye=distance(eyePoint,foot);
- float end=span.x+span.y*min(figure.x,2.967);
- float fade=smoothstep(.605*end,.967*end,distanceToEye);
-#ifdef DISTANT_FAN
- if(distance(cameraPosition,eyePoint)<.09)v*=fade;
-#else
- v*=1.-.41*fade;
+ float end=span.x+span.y*min(figure.x,3.4);
+ v*=1.-.534*smoothstep(.634*end,.994*end,distanceToEye);
 #endif
  v.xz=yaw*v.xz;
  N=normal;
  N.xz=yaw*N.xz;
  v.y+=v.x*.114*cos(a)-.091*v.z*sin(a);
- v.x*=1.+.14*cos(a*.137);
+ v.x*=1.+.138*cos(a*2.187);v.z*=.952+.127*sin(a*1.387);
  float flutter=sin(4.31*now+tissue.y+a+.58*foot.x+2.14*v.x);
  float after=sin(1.41*foot.z+.97*foot.x-now*3.14+v.z*3.7);
  vec3 p=foot+v*figure.xyx;
@@ -158,10 +206,12 @@ void main(){
  bool twig=light<.0;
 #ifdef DISTANT_FAN
  vec4 sampleLeaf=texture2D(leaves,chart);
- if(sampleLeaf.a<.263)discard;
- area=smoothstep(.261,.78,sampleLeaf.a);
- light*=.623+.767*sampleLeaf.r;
- point=sampleLeaf.g;
+ if(sampleLeaf.a<.371)discard;
+ area=smoothstep(.356,.736,sampleLeaf.a);
+ vec3 blade=sampleLeaf.rgb/sampleLeaf.a;
+ light*=.459+.701*blade.r+.254*blade.b;
+ point=.61*blade.g+.39*blade.b;
+ twig=blade.b<.092;
 #else
  if(!twig){
    float side=abs(chart.y);
@@ -177,37 +227,43 @@ void main(){
 #endif
  vec3 N=normalize(vNormal);
  vec3 view=cameraPosition-vPoint;
- vec3 V=normalize(view);
- float height=clamp(gloss.y,.022,1.16);
+ float dist=length(view);
+ vec3 V=view/max(.001,dist);
+ float height=clamp(gloss.y,.022,1.14);
  float lobe=dot(N,sunAxis);
  float rim=1.-abs(dot(N,V));
- float lightway=pow(max(.0,-dot(V,sunAxis)),2.);
- float cloud=.89+.123*cos(.386*vPoint.x+.154*vPoint.z-.483*now);
- float wash=clamp(.049+.631*height+.439*lobe+.517*(light-.812)+.428*(point-.57),.0,1.18);
- float shadow=getShadowMask();
- float glow=.513+.532*shadow;
- vec3 base=mix(ink*.819,ink*vec3(1.297,1.076,.64),point);
- vec3 skylight=vec3(.004,.021,.032)+vec3(.016,.084,.032)*height;
- vec3 green=base*(.061+.113*height+1.41*wash*wash*glow)*max(.4,light);
- green+=(.48+lightway)*rim*base*(.116+.313*wash)*shadow;
- green+=vec3(.294,.187,.031)*pow(wash,3.)*max(.0,light-.737);
- vec3 rgb=skylight+green*mix(vec3(1.),vec3(1.28,.78,.51),honey);
- float rainwood=(1.-smoothstep(28.,49.,abs(vPoint.x)))*smoothstep(-119.,-107.,vPoint.z)*(1.-smoothstep(-60.,-46.,vPoint.z));
- rgb*=cloud*tone;
- vec3 humid=mix(vec3(.22,.49,.823),vec3(.986,1.126,.69),clamp(.12+.83*shadow*wash,.0,1.));
- rgb*=mix(vec3(1.),humid,rainwood);
- rgb+=rainwood*vec3(.004,.026,.023)*(1.-wash);
- if(twig)rgb=vec3(.044,.035,.027)+.119*base;
- rgb=mix(rgb*vec3(.085,.126,.317)+vec3(.004,.014,.049),rgb,skyDay);
- float haze=mist*length(view);
- gl_FragColor=vec4(mix(fogTint,rgb,exp(-haze*haze)),area);
+ float through=clamp(-dot(V,sunAxis),0.,1.);
+ float shadow=dist<54.?mix(getShadowMask(),1.,smoothstep(39.,54.,dist)):1.;
+ float wash=clamp(-.048+.681*height+.432*lobe+.523*(light-.78)+.43*(point-.54),.0,1.12);
+ // Sunlit leaves grade from jade to citron. A second source comes
+ // through the tissue when viewed from the cool side of the crown.
+ vec3 leaf=mix(ink*vec3(.651,.823,.94),ink*vec3(1.279,1.054,.72),point);
+ vec3 cool=vec3(.005,.042,.041)+vec3(.004,.051,.022)*height;
+ vec3 base=cool+vec3(.116,.198,.19)*leaf*(.44+wash);
+ float lit=wash*wash*(.312+.769*shadow);
+ vec3 sun=leaf*lit*(.464+1.173*light);
+ sun+=leaf*through*(.111+.359*rim)*(light+.14)*(.424+.576*shadow);
+ sun+=vec3(.372,.296,.028)*lit*(.31+wash)*max(.0,light-.569);
+ sun+=vec3(.091,.123,.029)*rim*lit*shadow;
+ vec3 lightColor=mix(vec3(1.),vec3(1.714,.823,.448),honey);
+ vec3 rgb=base+sun*lightColor;
+ rgb*=tone*(.928+.143*cos(.449*vPoint.x+.127*vPoint.z-.417*now));
+ if(twig)rgb=vec3(.035,.047,.039)+.139*leaf;
+ vec3 moon=vec3(.006,.014,.034)+rgb*vec3(.139,.191,.364);
+ rgb=mix(moon,rgb,skyDay)*(1.-.143*rainfall);
+ float woods=(1.-smoothstep(16.,42.,abs(cameraPosition.x)))*smoothstep(48.,68.,-cameraPosition.z)*(1.-smoothstep(117.,144.,-cameraPosition.z));
+ float haze=(mist+.0091*woods)*dist;
+ vec3 atmosphere=mix(fogTint,mix(vec3(.043,.121,.238),vec3(.228,.537,.578),skyDay),woods*.853);
+ gl_FragColor=vec4(mix(atmosphere,rgb,exp(-haze*haze)),area);
  #include <colorspace_fragment>
 }`;
+
 // The reflected pass and shadow pass retain the whole silhouette. Only the
 // traveller's camera resolves it into individual animated branches.
 export function canopy(parent,sites,u){
  const tex=silhouettes(),geo=templates(),p=V(),span=new T.Vector2(),clip=new T.Frustum(),proj=new T.Matrix4();
- const active=new T.Sphere(),n=sites.length;
+ leafMask.value=tex;
+ const active=new T.Sphere();
  const pairs=[0,1].map(i=>{
    const uniforms={...u,leaves:{value:tex},span:{value:span},eyePoint:{value:p}};
    return pairedMaterial(uniforms,(i?'':'#define DISTANT_FAN\n')+deform,(i?'':'#define DISTANT_FAN\n')+surface,
@@ -224,19 +280,19 @@ export function canopy(parent,sites,u){
    for(const [k,a]of [['foot',0],['figure',3],['palette',6]])g.setAttribute(k,new T.InterleavedBufferAttribute(buf,3,a));
    if(i)buf.setUsage(T.DynamicDrawUsage);
    parent.add(m);g.instanceCount=i?0:group.length;
+   const box=new T.Box3();
    if(!i){
-     const box=new T.Box3();
      for(let j=0;j<group.length;j++){
        const site=group[j];
        buf.array.set(site,j*9);box.expandByPoint(V().fromArray(site));
      }
      g.boundingSphere=box.expandByScalar(4.981).getBoundingSphere(new T.Sphere());
    }
-   return {g,m,buf};
+   return {g,m,buf,box,group};
  }
  const tiles=new Map(),stands=[];
  for(const site of sites){
-   const tile=Math.floor(site[0]/31)+64*Math.floor(site[2]/31);
+   const tile=Math.floor((site[0]+17)/34)+64*Math.floor((site[2]+6)/34);
    if(!tiles.has(tile))tiles.set(tile,[]);
    tiles.get(tile).push(site);
  }
@@ -250,21 +306,28 @@ export function canopy(parent,sites,u){
    p.copy(s.camera.position);const q=s.quality;
    if(!s.force&&prevQ===q&&prior.distanceToSquared(p)<.0008&&Math.abs(priorRot.dot(s.camera.quaternion))>.999996&&Math.abs(s.camera.fov-prevFov)<.15)return;
    prior.copy(p);priorRot.copy(s.camera.quaternion);prevQ=q;prevFov=s.camera.fov;
+   const fast=s.fast,light=s.mobile||s.budget<2;
    for(const t of stands){
-     const d=t.g.boundingSphere.distanceToPoint(p),n=t.g.index.count;
-     const limit=s.cpu?(d>40?3:d>14?6:15):s.fast?(d>79?6:d>41?15:d>18?24:39):q===0?45:n;
-     t.g.setDrawRange(0,Math.min(limit*3,n));
+     const d=t.box.distanceToPoint(p)*limit(s.camera.fov/58,.56,1.36);
+     const fans=s.cpu?(d>26?2:4):fast
+      ?(d>77?2:d>36?3:d>15?5:light?6:8)
+      :(d>85?4:d>51?6:d>21?8:[10,12,15,18][q]);
+     t.g.setDrawRange(0,12*fans);
    }
-   span.set([1.27,2.26,3.27,3.78][q],[1.09,1.99,2.78,3.34][q]*limit(58/s.camera.fov,.87,1.32));
+   const tiny=s.cpu||fast&&light;
+   span.set(tiny?1.41:[2.46,3.11,4.12,4.71][q],(tiny?1.02:[1.587,2.02,2.78,3.45][q])*limit(58/s.camera.fov,.87,1.32));
    clip.setFromProjectionMatrix(proj.multiplyMatrices(s.camera.projectionMatrix,s.camera.matrixWorldInverse));
    let count=0;
-   for(const site of sites){
-     active.center.fromArray(site);
-     const radius=.671*site[3]+.32;
-     if(active.center.distanceToSquared(p)>(span.x+span.y*Math.min(site[3],2.967))**2)continue;
-     active.radius=radius;
-     if(!clip.intersectsSphere(active))continue;
-     high.buf.array.set(site,count++*9);
+   const reach=span.x+span.y*3.4;
+   for(const t of stands){
+     if(t.box.distanceToPoint(p)>reach||!clip.intersectsSphere(t.g.boundingSphere))continue;
+     for(const site of t.group){
+       active.center.fromArray(site);
+       if(active.center.distanceToSquared(p)>(span.x+span.y*Math.min(site[3],3.4))**2)continue;
+       active.radius=.707*Math.max(site[3],site[4])+.26;
+       if(!clip.intersectsSphere(active))continue;
+       high.buf.array.set(site,count++*9);
+     }
    }
    high.g.instanceCount=count;
    if(count){

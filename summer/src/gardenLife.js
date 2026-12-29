@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {V,UP,rng,tau,ramp,Batch} from './core.js';
+import {plantingSurvey} from './gardenSoil.js';
 import {air} from './gardenWind.js';
 
 // A cabbage white has a pair of broad round hindwings partially tucked
@@ -202,12 +203,12 @@ void main(){
  #include <colorspace_fragment>
 }`;
 export function life(parent,ctx,u){
- const cloud=butterflies(parent,ctx,u);
+ const cloud=butterflies(parent,ctx,u),{inside}=plantingSurvey(ctx);
  const r=rng(929331),ps=[],ds=[];
  for(const [x,z,w,d,n]of [[-9,-49,18,13,339],[-42,-44,95,41,2397],[-13,-117,28,67,611],[-22,305,73,51,1574],[83,-21,86,22,617]]){
     for(let j=0;j<n;j++){
       let X=x+r()*w,Z=z+r()*d;
-      if(ctx.inside(X,Z,.1)||ctx.height(X,Z)<1.9)continue;
+      if(inside(X,Z,.1)||ctx.height(X,Z)<1.9)continue;
       ps.push(X,ctx.height(X,Z)+.584+r()**1.59*2.241,Z);
       ds.push(tau*r(),r(),r());
     }
@@ -216,5 +217,5 @@ export function life(parent,ctx,u){
  geom.setAttribute('position',new T.Float32BufferAttribute(ps,3));geom.setAttribute('drift',new T.Float32BufferAttribute(ds,3));
  const mat=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:dustVertex,fragmentShader:dustSurface});
  const motes=new T.Points(geom,mat);motes.name='向阳坡 · 花粉';motes.layers.set(1);parent.add(motes);
- return {update(s){cloud.update(s);motes.visible=s.daylight>.436&&s.quality>0&&!s.dive;}};
+ return {update(s){cloud.update(s);motes.visible=s.daylight>.436&&(s.quality>0||s.woods>.19&&!s.cpu)&&!s.dive;}};
 }

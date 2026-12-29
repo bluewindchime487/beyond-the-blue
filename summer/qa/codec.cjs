@@ -4,7 +4,10 @@ const {strict:assert}=require('node:assert');
 const {encode,entries}=require('../pack.cjs');
 (async()=>{
  const {readMesh}=await import('../src/binary.js');let count=0,bytes=0;
- for(const record of await entries()){
+ const records=await entries();
+ const graph=require('esbuild').buildSync({entryPoints:['src/main.js'],write:false,bundle:true,metafile:true,external:['three'],loader:{'.webp':'empty','.woff2':'empty'}}).metafile;
+ for(const name of new Set(records.map(x=>x.file)))assert.ok(graph.inputs['src/'+name],'unused payload '+name);
+ for(const record of records){
   const {raw,n,width}=record;
   const expected=Buffer.from(raw,'base64');
   for(const value of [raw,encode(raw,n,width)]){

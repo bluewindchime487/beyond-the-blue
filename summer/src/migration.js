@@ -1,16 +1,19 @@
 import * as T from 'three';
+import {enamel,rosette} from './skyWhale.js';
 import {petalCurrent} from './blossomWind.js';
-import {spineUniforms,bends,choreograph} from './swim.js';
+import {flowerTide} from './flowerTide.js';
+import {ribbonRay} from './ribbonRay.js';
+import {spineUniforms,bends,fanManta,choreograph} from './swim.js';
 import {motherOfTides} from './motherOfTides.js';
 import {meshData} from './craft.js';
 import {roses} from './roseGeometry.js';
-import {V,col,mix,ramp,sat,limit,tau,rng} from './core.js';
+import {V,mix,ramp,limit,rng} from './core.js';
 
 // Each petal has a persistent address on the animal. The same address is used
 // when light rises from the sea, so the flukes, pleats and fins stay articulate.
-function surfaces(){
+function surfaces(asset){
  const atlas={};
- for(const [name,g] of Object.entries(meshData(motherOfTides))){
+ for(const [name,g] of Object.entries(meshData(asset))){
    const p=g.attributes.position.array,n=g.attributes.normal.array,i=g.index.array;
    const cum=new Float32Array(i.length/3);
    let len=0,v=V(),a=V(),b=V();
@@ -36,28 +39,21 @@ function beast(r,ray){
    points.push(x,y,z);normal.push(nx*q,ny*q,nz*q);
    data.push(r(),r(),r(),r());tones.push(i,tag);
  };
+ const master=surfaces(ray?ribbonRay:motherOfTides);
  function raypoint(){
-  let u=r(),p=r(),s=r()<.5?-1:1,h=r()<.5?-1:1,t=r();
-  if(t<.82){
-   let v=.5-.5*cos(p*Math.PI),x=.232-.365*pow(u,1.46)+.016*sin(4*u);
-   const edge=-.217+.183*ramp(.015,.43,u)-.087*pow(u,5);
-   const dx=mix(edge,x,v),y=.008+.036*pow(1-u,.68)+.044*Math.exp(-u*u*26);
-   let a=(h*(y*(.71+.42*v)*sin(p*Math.PI))+.018*u-.009*sin(19*u))*(1-pow(u,12));
-   add(dx,a,s*u*.55,v-.52,h,s*pow(u,4),.3+.6*(1-u)+.12*sin(u*25),0);
-  }else if(t<.88){
-   add(-.197-.530*u,.001-.026*u,s*(.012*(1-u)+.002)*sin(p*tau),0,h,s*.4,.35+u*.43,4);
-  }else if(t<.977){
-   add(.182+u*.135,-.006-.079*pow(u,1.5)+.015*cos(p*tau),s*(.082-.011*sin(u*Math.PI)+.036*(1-.7*u)*sin(p*tau)),.3,h,s,.97-u*.3,1);
-  }else if(t<.995){
-   add(.153+.022*cos(tau*u),.012+.013*sin(tau*u),s*.116,.3,.3,s,.07,3);
-  }else add(-.173-.043*u,.024+.067*pow(u,3),s*.008*cos(p*tau),0,1,s,.44,1);
+  let t=r(),tag=t<.911?0:t<.96?4:1;
+  const [x,y,z,nx,ny,nz]=master[tag===0?'mantle':tag===4?'barb':'scoop'](r);
+  const span=abs(z)*1.818;
+  let heat=.198+.464*span+.163*sin(span*17.+x*19.)+.297*ramp(.08,-.047,y);
+  if(tag===1)heat=.772;
+  if(tag===4)heat=.433;
+  add(x,y,z,nx,ny,nz,heat,tag);
  }
- const master=ray?null:surfaces();
  function whalepoint(){
    const t=r();
-   const who=t<.669?'hull':t<.823?'fin':t<.93?'fluke':t<.945?'dorsal':t<.975?'smile':t<.988?'eye':t<.991?'sun':'gold';
+   const who=t<.656?'hull':t<.845?'fin':t<.981?'fluke':t<.997?'dorsal':'gold';
    const [x,y,z,nx,ny,nz]=master[who](r);
-   let tag={hull:0,fin:1,fluke:5,dorsal:6,smile:3,eye:3,sun:7,gold:1}[who];
+   let tag={hull:0,fin:1,fluke:5,dorsal:6,smile:3,eye:3,sun:7,gold:8}[who];
    let u=.47-x,g=Math.atan2(y,z);
    let b=.058+.58*ramp(-.045,.116,y)+.081*sin(g*3+11*u)+.065*sin(5*u);
    if(!tag){
@@ -82,28 +78,30 @@ attribute vec2 coat;
 float clip01(float x){return clamp(x,0.,1.);}
 mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
 ${bends}
+${rosette}
+${fanManta}
 vec3 animal(inout vec3 n){
  vec3 p=spot;
- if(wing<.5){spine(p,n);}else{
-   float a=abs(p.z)*1.87,period=clock*1.45-2.05*a+2.8*p.x;
-   p.y+=.15*sin(period)*a*a;
-   p.z*=1.-.148*a*sin(period)*sin(period);
-   if(coat.y==4.){p.z+=.099*p.x*sin(clock-9.*p.x);p.y+=.094*p.x*sin(1.71*clock-6.*p.x);}
-   p.zy=turn(.64+.33*sin(.62*clock))*p.zy;
- }
+ if(wing<.5)spine(p,n);else silk(p,n);
  return p;
 }
 vec3 form(vec3 p){return (modelMatrix*vec4(p*bodySize,1.)).xyz;}
-float leaves(){return smoothstep(.781,1.161,solar-.133*spot.x-personal.y*.133);}
-float rise(){return smoothstep(1.418,1.921,solar+.124*spot.x+.077*personal.w);}
+float leaves(){return smoothstep(.765,1.159,solar-.208*spot.x-.115*personal.y);}
+float rise(){
+ // Separate eddies reach the back in succession. Roughly a third of the
+ // stars trace the outline before the star-coloured solid begins to appear.
+ float leading=.163*spot.x+.221*personal.y+.086*personal.w;
+ return smoothstep(1.484,1.978,solar+leading);
+}
 vec3 wandering(vec3 pos,float size){
  // Wind field: the feather vanes of the tail lift first, then the head.
- float loose=pow(personal.x,14.);
+ float loose=pow(personal.x,29.);
+ if(wing<.5)loose*=smoothstep(.031,.12,distance(abs(spot),vec3(.265,.003,.114)));
  float age=fract(clock*(.025+personal.w*.043)+personal.x*47.54);
  float a=clock*(.62+personal.z*.38)+personal.z*45.;
  vec3 wind=vec3(sin(a+.42*pos.z),cos(.834*a+spot.z*3.),cos(a+sin(a*.81+pos.x*.29)));
- pos+=wind*(.044+loose*1.16)*size;
- pos+=vec3(-6.-11.*personal.w,3.*sin(a*.49)+2.,9.*personal.z-4.)*loose*age*size*(1.-smoothstep(.82,1.,age));
+ pos+=wind*(.032+loose*.643)*size;
+ pos+=vec3(-3.5-9.*personal.w,2.*sin(a*.49)+2.,6.*personal.z-3.)*loose*age*size*(1.-smoothstep(.82,1.,age));
  return pos;
 }
 vec3 easeWind(vec3 o,float m){
@@ -126,16 +124,27 @@ varying vec2 petal;
 varying float salt;
 void main(){
  vec3 dirN=sideways;vec3 q=animal(dirN);float m=leaves();
- vec3 o=wandering(form(q),bodySize/62.);
+ float breast=lightBreast(spot,coat.y,sideways);
+ vec3 support=wing<.5?dirN*(.0006+.00176*personal.z+.00105*sin(spot.x*71.+spot.z*33.+clock*.86)):dirN*.0024;
+ vec3 o=wandering(form(q+support),bodySize/62.);
  if(m>.0001)o=easeWind(o,m);
  float a=personal.y*6.28+sin(clock*(1.+personal.y*.24)+personal.z*5.)*.39+1.9*m*cos(clock*2.+personal.x*5.);
  float angle=personal.x*6.28;
- vec3 N=normalize(mix(dirN,vec3(sin(a),cos(angle),sin(angle)),.21+.27*personal.z));
+ vec3 N=normalize(mix(dirN,vec3(sin(a),cos(angle),sin(angle)),.16+.213*personal.z+.451*m));
  N=normalize(mat3(modelMatrix)*N);
  vec3 L=normalize(cross(N,vec3(.05,.857,.381)));
  vec3 W=cross(N,L);
  float w=bodySize*.00654*(.56+personal.z*.84)*(1.+wing*.98);
- if(coat.y==3.||coat.y==7.)w*=.47;
+ if(wing<.5){
+  float oval=length((vec3(spot.xy,abs(spot.z))-vec3(.265,-.003,.114))*vec3(1.,1.27,1.));
+  float clear=smoothstep(.014,.024,oval);
+  float curl=smoothstep(.001,.006,abs(spot.y-jaw(spot)));
+  float assembled=(.577-.333*breast)*clear*mix(1.,.135+.865*curl,smoothstep(.236,.287,spot.x));
+  w*=mix(assembled,.862,smoothstep(.0,.17,m));
+ }else{
+  w*=mix(.533,.891,smoothstep(.0,.24,m));
+  w*=mix(smoothstep(.021,.058,distance(vec3(spot.xy,abs(spot.z)),vec3(.157,.02,.124))),1.,m);
+ }
  w*=(1.-smoothstep(.63,1.,m))*mix(1.,.39,smoothstep(.24,.92,m));
  // Preserve the outline while it opens, then carry only a few strands
  // through the foreground. The curved near field takes over at the eye.
@@ -154,21 +163,23 @@ void main(){
  vec3 view=normalize(cameraPosition-o);
  float fres=pow(1.-abs(dot(N,view)),2.);
  float f=dot(mix(N,localN,.74),starSun)*.39+.64;
- float heat=clip01(.951*coat.x+.23*(personal.z-.5)+.052*sin(spot.z*119.+clock*.72));
- vec3 red=vec3(.723,.019,.122),gold=vec3(1.18,.274,.065),milk=vec3(1.19,.952,.834);
- vec3 c=mix(vec3(.184,.022,.201),red,smoothstep(.0,.35,heat));
- c=mix(c,vec3(1.14,.087,.204),smoothstep(.28,.71,heat));
- c=mix(c,milk,smoothstep(.63,1.,heat)*.958);
- if(coat.y==2.) c=mix(vec3(.904,.376,.225),milk,heat*.849);
- if(personal.w>.803) c=mix(c,gold,.43+personal.z*.35);
- if(personal.w>.973) c=mix(milk,vec3(1.22,.62,.104),personal.y);
- if(wing>.5) c=mix(vec3(.056,.173,.734),vec3(1.14,.76,.977),heat)+.121*milk;
- if(coat.y==3.)c=vec3(.022,.003,.036);
- if(coat.y==7.)c=vec3(1.5,.82,.325);
- float light=.365+.795*f+.244*N.y;
- paint=c*(light+.25*personal.w)+(.147+.269*personal.y)*fres*vec3(1.,.36,.295);
- if(coat.y==3.)paint=c;else paint+=vec3(1.2,.87,.68)*pow(personal.w,41.)*.49;
- paint*=mix(vec3(1.),vec3(1.02,.784,.583),smoothstep(.3,.95,solar));
+ float heat=clip01(.937*coat.x+.163*(personal.z-.5));
+ vec3 c=pigments(spot,coat.y,breast,personal.z);
+ if(wing>.5){
+   c=mix(vec3(.031,.036,.233),vec3(.167,.688,.974),heat);
+   c=mix(c,vec3(.941,.512,.972),.35+.22*sin(spot.z*32.+spot.x*41.));
+   c=mix(c,vec3(.587,.812,1.041),1.-smoothstep(-.849,.1,sideways.y));
+ }
+ float high=smoothstep(.759,1.,personal.w);
+ vec3 glitter=mix(vec3(1.24,.318,.076),vec3(1.341,.841,.466),personal.x);
+ c=mix(c,glitter,high*(.189+.617*personal.x)*(1.-.37*wing));
+ float edge=pow(max(.0,1.-abs(dot(view,N))),3.);
+ float light=.356+.612*f+.137*N.y;
+ if(wing<.5)light*=1.-.222*breast*(1.-m);
+ vec3 bounce=vec3(.034,.041,.093)*(1.-N.y);
+ paint=c*(light+.147*personal.w)+bounce+.138*edge*vec3(1.,.361,.218);
+ paint+=vec3(1.18,.758,.474)*pow(personal.w,51.)*.39;
+ paint*=mix(vec3(1.),vec3(1.18,.746,.534),smoothstep(.3,.95,solar));
  salt=personal.z;
 }`;
 const pf=/*glsl*/`
@@ -187,30 +198,51 @@ const sv=/*glsl*/`
 varying vec3 ink;varying float flare;
 void main(){
  vec3 dirN=sideways;vec3 p=animal(dirN);
- vec3 o=wandering(form(p),.46*bodySize/65.);
+ vec3 o=wandering(form(p+dirN*.00161),.32*bodySize/65.);
  float k=rise();
- float a=personal.x*6.283+clock*.68+spot.x*9.;
- vec3 origin=vec3(o.x+16.*sin(a),.16+.36*personal.z,o.z+19.*cos(a));
- o=mix(origin,o,k);
- o.y+=k*(1.-k)*12.*cos(a+.44);
+ float a=personal.x*6.283+4.1*spot.x;
+ float mid=4.*k*(1.-k);
+ if(k<.999){
+   float eddy=floor(7.*personal.z);
+   float r=2.27+5.4*personal.w+4.23*sin(eddy+.629*clock);
+   float spin=.732*clock+eddy*4.67+a*.133+k*5.12;
+   vec3 base=vec3(modelMatrix[3].x,.124,modelMatrix[3].z);
+   vec2 clouds=vec2(12.1*eddy-36.+5.1*cos(spin),12.1*sin(2.*eddy+.471*clock));
+   vec3 origin=base+vec3(clouds.x+7.*cos(a),.032+.377*personal.z,clouds.y+12.*sin(a));
+   float u=k*k*(1.71-.71*k);
+   vec3 course=mix(origin,o,u);
+   course.xz+=vec2(cos(spin),sin(spin))*mid*r;
+   course.y+=mid*(.67*cos(a+spin)+1.7+2.12*cos(1.6*eddy+clock*.61));
+   o=course;
+ }
  float s=pow(personal.w,96.);
  float flicker=.67+.33*sin(3.83*clock+spot.y*32.+personal.x*15.4);
- float sheen=1.-abs(dot(normalize(cameraPosition-o),mat3(modelMatrix)*dirN));
+ float sheen=clamp(1.-abs(dot(normalize(cameraPosition-o),mat3(modelMatrix)*dirN)),.0,1.);
  float bands=pow(.5+.5*sin(64.*spot.x+53.*spot.z+31.*spot.y+clock*1.7),5.);
  vec4 v=viewMatrix*vec4(o,1.);
  gl_Position=projectionMatrix*v;
  float S=(.82+.89*s+.38*sheen)*(.98+.53*wing);
  float spread=resolution*projectionMatrix[1].y*bodySize/max(.15,-v.z)*.00127;
- float H=smoothstep(.9957,1.,personal.w);
+ float H=smoothstep(.9978,1.,personal.w);
  flare=H;
- float fade=smoothstep(1.39,1.57,solar+.058*personal.z);
- gl_PointSize=clamp(spread*S*(1.94+H*2.46),1.,58.);
+ float fade=smoothstep(1.318,1.516,solar+.058*personal.z);
+ gl_PointSize=clamp(spread*S*(1.64+H*2.36)+mid*(1.52+2.06*s),1.,48.);
  vec3 c=mix(vec3(.009,.079,.67),vec3(.127,.83,1.15),.07+.78*coat.x);
  c=mix(c,vec3(1.45,.598,.146),smoothstep(.92,1.,personal.y)*.77+smoothstep(.18,.45,-spot.x)*.53);
  c=mix(c,vec3(1.82,1.37,.807),H*.82);
- if(coat.y==3.)c*=.23;
- if(wing>.5)c=vec3(.295,.543,.83)+c.zxy;
- ink=c*(.59+.61*flicker)*(.249+.431*sheen*sheen+.649*bands+s*.74)*fade*(.23+.77*k);
+ if(wing<.5){
+  c=mix(vec3(.053,.291,.982),vec3(.132,.936,1.376),.143+.767*coat.x);
+  c=mix(c,vec3(1.68,.635,.202),.83*smoothstep(.876,.989,personal.y));
+  if(spot.x<-.338||coat.y==1.)c+=vec3(.306,.091,.346);
+  c=mix(c,vec3(1.51,1.37,.962),H*.85);
+  float orbit=distance(vec3(spot.xy,abs(spot.z)),vec3(.265,-.003,.114));
+  c*=mix(smoothstep(.012,.024,orbit),1.,1.-k);
+ }
+ if(wing>.5)c=vec3(.073,.226,.381)+c.zxy*.76;
+ ink=c*(.59+.61*flicker)*(.186+.369*sheen*sheen+.485*bands+s*.74)*fade*(.186+.814*k);
+ ink+=vec3(.126,.457,.73)*(.17+.79*personal.w)*mid*fade;
+ ink+=vec3(1.084,.597,.239)*s*mid*1.49;
+ ink*=smoothstep(.46,2.8,-v.z);
  ink*=smoothstep(.16,1.5,-v.z)*mix(.47,1.,1.-smoothstep(.12,.30,-spot.x))*mix(.85,.89,wing);
 }`;
 const sf=/*glsl*/`
@@ -288,12 +320,15 @@ function instantiate(scene,seed,isRay){
  const pocket=new T.Points(lights,new T.ShaderMaterial({uniforms,vertexShader:forms+pocketVertex,fragmentShader:pocketFragment}));
  pocket.visible=false;pocket.frustumCulled=false;pocket.name='风里 · 远花';
  const group=new T.Group();scene.add(group);group.add(petals,stars,pocket);
+ const updateSkin=enamel(group,uniforms,isRay);
+ const blossom=isRay?null:flowerTide(group,uniforms,seed);
+ const worldCenter=V();
  return {group,uniforms,update(s){
    let qty=[.354,.594,.861,1][s.quality];
    const daylight=s.whaleSolar??s.solar;
    for(let {shellPart,n,meshes,center} of subsets){
-    let r=s.camera.position.distanceTo(center.clone().applyQuaternion(group.quaternion).add(group.position));
-    const lod=(r<(isRay?5:10)&&s.quality>1&&n<4100)?2:r<(isRay?19:34)&&s.quality>0?1:0;
+    let r=s.camera.position.distanceTo(worldCenter.copy(center).applyQuaternion(group.quaternion).add(group.position));
+    const lod=(r<(isRay?4:6)&&s.quality>1&&n<2700)?2:r<(isRay?18:28)&&s.quality>0?1:0;
     shellPart.geometry=meshes[lod];shellPart.userData.draw=qty;
     shellPart.frustumCulled=daylight<.775||daylight>1.286;
   }
@@ -306,8 +341,9 @@ function instantiate(scene,seed,isRay){
    if(uniforms.stream.value.lengthSq()<.09)uniforms.stream.value.set(0,0,-1);else uniforms.stream.value.normalize();
    uniforms.clock.value=s.time;
    uniforms.starSun.value.copy(s.sun);uniforms.resolution.value=(s.pixelH||1080)*(s.cpu?1.323:1);
+   updateSkin(s);blossom?.(s);
    pocket.visible=!!s.preflight||distant&&uniforms.solar.value<1.35;
-   petals.visible=!!s.preflight||!distant&&uniforms.solar.value<1.35;stars.visible=uniforms.solar.value>1.29;
+   petals.visible=!!s.preflight||!distant&&uniforms.solar.value<1.35;stars.visible=!!s.preflight||uniforms.solar.value>1.29;
   }};
 }
 function meteors(scene){
@@ -324,32 +360,35 @@ function meteors(scene){
  uniform vec3 center;
  uniform float now,sunset,h;
  void main(){
-   float b=launch.w*.69+.61;
-   float alpha=smoothstep(1.261,1.314,sunset)*(1.-.934*smoothstep(1.62,2.,sunset));
-   float phase=fract(now*(.124+.064*launch.y)+launch.x);
+   float luck=pow(launch.w,5.);
+   float b=launch.w*.38+.72+.42*luck;
+   float alpha=smoothstep(1.167,1.326,sunset)*(1.-.94*smoothstep(1.501,1.881,sunset));
+   float phase=fract(now*(.103+.1*launch.y)+launch.x);
    vec3 fall=vec3((launch.z-.5)*148.,0.,(launch.y-.5)*55.+18.);
    vec3 foot=vec3(center.x,.123,center.z)+fall;
    float age=(phase-.61);
-   vec3 path=vec3(28.+13.*launch.x,103.+25.*launch.z,9.*launch.w);
-   color=alpha*mix(vec3(.263,.693,1.731),vec3(1.962,1.344,.542),launch.w)*(.62+2.2*launch.w);
+   vec3 path=vec3(49.+19.*launch.x,105.+19.*launch.z,-21.+47.*launch.y);
+   vec3 dawn=mix(vec3(.193,.557,1.772),vec3(1.346,.674,.246),smoothstep(.333,.741,fract(launch.x*18.73+launch.y*16.29)));
+   color=alpha*dawn*(.336+.75*launch.w+1.947*luck);
    st=position.xy;
    #ifdef RINGS
-     vec3 o=foot+vec3(st.x,0.,st.y)*(.26+age*8.)*b;
-     color*=(1.-smoothstep(.04,.37,age))*step(0.,age);
+     vec3 o=foot+vec3(st.x,0.,st.y)*(.31+age*12.8)*b;
+     color*=(1.-smoothstep(.057,.404,age))*step(0.,age);
      gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);
    #else
      float d=max(.0,1.-pow(phase/.61,1.421));
      #ifdef TAIL
-       vec3 o=foot+path*(d+st.y*.098*b);
+       vec3 o=foot+path*(d+st.y*(.049+.087*luck)*b);
        vec3 side=normalize(cross(path,cameraPosition-o));
-       o+=side*st.x*.075*b;
+       float width=clamp(distance(o,cameraPosition)/h,.045,.74);
+       o+=side*st.x*(.24*b+width*2.44);
        gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);
-       color*=.95*(1.-smoothstep(.593,.624,phase))*(1.-st.y);
+       color*=(1.-smoothstep(.611,.691,phase+st.y*.051))*(1.-st.y*.74);
      #else
        vec3 o=foot+path*d;
        vec4 v=viewMatrix*vec4(o,1.);
-       gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*.92/max(1.,-v.z)*b,1.,48.);
-       color*=1.-smoothstep(.609,.693,phase);
+       gl_Position=projectionMatrix*v;gl_PointSize=clamp(h*(1.34+1.16*luck+1.18*exp(-abs(age)*94.))/max(1.,-v.z)*b,1.,51.);
+       color*=(1.+1.33*exp(-abs(age)*106.))*(1.-smoothstep(.619,.668,phase));
      #endif
    #endif
  }`;
@@ -357,12 +396,14 @@ function meteors(scene){
  varying vec3 color;varying vec2 st;
  void main(){
  #ifdef RINGS
-  float d=length(st);float k=1.-smoothstep(.0,.072,abs(d-.741));
-  k+=.56*(1.-smoothstep(.0,.043,abs(d-.48)));
+  float d=length(st);
+  float k=.238*exp(-6.*d)+.51*(1.-smoothstep(.0,.126,abs(d-.741)));
+  k+=.148*(1.-smoothstep(.0,.117,abs(d-.48)));
  #elif defined(TAIL)
-  float k=(1.-abs(st.x))*(1.-st.y);
+  float x=st.x*st.x;
+  float k=(exp(-29.*x)*.88+exp(-3.5*x)*.167)*(1.-st.y);
  #else
-  vec2 uv=gl_PointCoord-.5;float k=exp(-54.*dot(uv,uv))+.18*exp(-19.*dot(uv,uv));
+  vec2 uv=gl_PointCoord-.5;float k=exp(-137.*dot(uv,uv))*2.413+.26*exp(-28.*dot(uv,uv))+.46*exp(-abs(uv.x*uv.y)*236.)*max(1.-2.*length(uv),.0);
  #endif
  gl_FragColor=vec4(color*k,1.);
  }`;
@@ -382,7 +423,7 @@ function meteors(scene){
  return(s,c)=>{
    u.h.value=s.pixelH||1080;u.now.value=s.time;u.sunset.value=s.whaleSolar??s.solar;
    u.center.value.copy(c);
-   all.forEach(o=>{o.visible=u.sunset.value>1.06;if(o.geometry.isInstancedBufferGeometry)o.geometry.instanceCount=u.sunset.value>1.92?50:N;else o.geometry.setDrawRange(0,u.sunset.value>1.92?50:N)});
+   all.forEach(o=>{o.visible=s.preflight||u.sunset.value>1.12;if(o.geometry.isInstancedBufferGeometry)o.geometry.instanceCount=u.sunset.value>1.92?50:N;else o.geometry.setDrawRange(0,u.sunset.value>1.92?50:N)});
  };
 }
 export function makeMigration(scene){

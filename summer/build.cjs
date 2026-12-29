@@ -1,11 +1,25 @@
 const {build}=require('esbuild'),fs=require('node:fs'),path=require('node:path');
 const crypto=require('node:crypto'),sha256=d=>crypto.createHash('sha256').update(d).digest('hex');
-const {entries,encode}=require('./pack.cjs');
+const {entries,encode,used}=require('./pack.cjs');
 const site=process.argv.includes('--site');
 async function bundle(){
 const bank=[],delayed=new Map(),modules=new Map(),maps=[],ranges=[],extras=[];
+// Keep the download in the order the builders actually consume it. Entries
+// can have several exports so a stage completes at the end of the group.
+// Unknown sculptures go first to stay safe when extending the world.
+const batches=[
+ ['motherOfTides','ribbonRay','roseGeometry'],
+ ['festivalRyukin'],
+ ['pelagicSculpt','cutter','littoral','ramuneCase','ramuneBottle','passageGate'],
+ ['tideGate','quarryData','passageIndices','harbourKeeper','harbourStereo','harbourKawara'],
+ ['chronometer','verandaCraft'],
+ ['noon','gardenHerbarium','gardenCamphor','utilityKit']
+];
+const stages=new Map(batches.flatMap((files,i)=>files.map(file=>[file+'.js',i])));
+const stage=new Map();
 const packed=new Map();
-const records=await entries();
+const filesInUse=used();
+const records=await entries(filesInUse);
 for(const {raw,n,width} of records)packed.set(raw,encode(raw,n,width));
 function add(value,kind=''){
  const index=bank.length;
@@ -22,6 +36,7 @@ for(const file of [...files].sort()){
   // Only the train, sky and ground are needed in the first construction pass.
   const kind=file==='trainSeatData.js'?'':name==='bank'?'music':Array.isArray(value)?'[]':'{}';
   if(kind&&kind!=='music'&&typeof value!=='object')throw Error('Unknown asset '+file);
+  if(kind)stage.set(bank.length,kind==='music'?batches.length:stages.get(file)??0);
   return 'export const '+name+'='+add(value,kind)+';';
  });
  modules.set(file,fields.join('\n'));
@@ -30,7 +45,7 @@ let offset=0;
 // Only package textures actually used by the scene. The working art
 // directory also contains unused bake outputs that are not in the release.
 const importedMaps=new Set();
-for(const f of fs.readdirSync('src').filter(f=>f.endsWith('.js'))){
+for(const f of [...filesInUse].filter(f=>f.endsWith('.js'))){
  const code=fs.readFileSync('src/'+f,'utf8');
  for(const m of code.matchAll(/from\s*['"]\.\/cove\/([\w-]+\.webp)['"]/g))importedMaps.add(m[1]);
 }
@@ -52,7 +67,7 @@ const plugin={name:'embedded-assets',setup(b){
   if(contents&&args.path.startsWith(path.resolve('src')+path.sep))return {contents,loader:'js'};
  });
 }};
-const compiled=await build({metafile:true,plugins:[plugin],entryPoints:['src/main.js'],format:'iife',bundle:true,write:false,minify:true,platform:'browser',target:'es2020',legalComments:'none',loader:{'.webp':'dataurl','.woff2':'dataurl'}});
+const compiled=await build({metafile:true,plugins:[plugin],entryPoints:['src/main.js'],format:'iife',bundle:true,write:false,minifyWhitespace:true,minifySyntax:true,minifyIdentifiers:!process.env.TIDE_PROFILE,platform:'browser',target:'es2020',legalComments:'none',loader:{'.webp':'dataurl','.woff2':'dataurl'}});
 const script=compiled.outputFiles[0].text;
 const face='data:font/woff2;base64,'+fs.readFileSync('src/islet.woff2').toString('base64');
 const notices=['src/OFL.txt','src/cove/credits.txt'].map(f=>fs.readFileSync(f,'utf8')).join('\n\n').replaceAll('*/','* /');
@@ -62,12 +77,47 @@ const hd=Buffer.concat(maps),hash=sha256(hd);
 const tag=src=>'<script>'+src.replace(/<\/script/ig,'<\\/script')+'</script>\n';
 let start=`
  window.__tideBank=[];
+ window.__tideOpen=[];
+ window.__tideStages=Array.from({length:${batches.length}},()=>new Promise(resolve=>window.__tideOpen.push(resolve)));
  window.__tideAssets=new Promise(resolve=>window.__tideFinish=resolve);
  window.__tideStep=n=>{
   const bar=document.querySelector('.loadline i');
   bar.dataset.assets=n;bar.style.width=(n+Number(bar.dataset.scene||0))+'%';
  };`;
-const worker=await build({entryPoints:['src/bake.js'],bundle:true,write:false,minify:true,target:'es2020',legalComments:'none'});
+const survey=await build({entryPoints:['src/survey.js'],bundle:true,alias:{three:'three/src/Three.js'},write:false,minify:true,target:'es2020',legalComments:'none'});
+extras.push('src/survey.js','src/footprints.json');
+start+=`
+ if(typeof Worker!=='undefined'){
+   try{
+    let worker,deadline,finish,garden,coast;
+    const answer=new Promise(resolve=>finish=resolve);
+    const stop=()=>{clearTimeout(deadline);worker?.terminate();finish(null)};
+    const url=URL.createObjectURL(new Blob([${JSON.stringify(survey.outputFiles[0].text)}],{type:'text/javascript'}));
+    try{
+     worker=new Worker(url);
+     worker.onmessage=({data})=>{
+       if(data.garden){garden=data.garden;stop()}
+       else if(data.platforms){if(coast)coast.platforms=data.platforms}
+       else {clearTimeout(deadline);coast=data;finish(data)}
+     };
+     worker.onerror=e=>{e.preventDefault();stop()};
+     worker.onmessageerror=stop;
+     const mobile=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent);
+     worker.postMessage({mobile});
+     window.__tideSurvey=()=>{
+       delete window.__tideSurvey;
+       deadline=setTimeout(stop,1700);
+       return answer.finally(()=>clearTimeout(deadline));
+     };
+     window.__tideOrchard=()=>{
+       delete window.__tideOrchard;
+       worker.onmessage=null;stop();
+       return garden;
+     };
+    }finally{URL.revokeObjectURL(url)}
+   }catch{}
+ }`;
+const worker=await build({entryPoints:['src/bake.js'],bundle:true,alias:{three:'three/src/Three.js'},write:false,minify:true,target:'es2020',legalComments:'none'});
 extras.push('src/bake.js');
 start+=`
  if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){
@@ -75,9 +125,16 @@ start+=`
   try{
    const w=new Worker(link);
    window.__tidePrints={};
-   w.onmessage=e=>{window.__tidePrints[e.data.key]=e.data.image};
+   window.__tideInks={};
+   w.onmessage=({data:t})=>{
+    if(t.bitmap)window.__tideInks[t.key]=t;
+    else window.__tidePrints[t.key]=t.image;
+   };
+   w.postMessage({mobile:matchMedia('(pointer:coarse)').matches||/iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent)});
    w.onerror=e=>{e.preventDefault();w.terminate()};
-   window.__tideStop=()=>{w.terminate();delete window.__tidePrints;delete window.__tideStop};
+   window.__tideStop=()=>{w.onmessage=null;w.terminate();
+    for(const t of Object.values(window.__tideInks))t.bitmap.close();
+    delete window.__tideInks;delete window.__tidePrints;delete window.__tideStop};
   }catch{}finally{URL.revokeObjectURL(link)}
  }`;
 if(site)start+=`
@@ -97,10 +154,16 @@ function part(i,body,target){
 bank.forEach((b,i)=>{
  if(!delayed.has(i))part(i,'window.__tideBank['+i+']='+b,early);
 });
-for(const [i,kind] of delayed){
- const slot='window.__tideBank['+i+']';
- start+=slot+'='+(kind==='music'?'new Promise(r=>window.__tideAudio=r)':kind)+';';
- part(i,kind==='music'?'window.__tideAudio('+bank[i]+')':'Object.assign('+slot+','+bank[i]+')',late);
+// Make the typed shells available to the engine before the data arrives.
+// The audio bank already has its own promise. Never block scenery on it.
+for(let j=0;j<=batches.length;j++){
+ for(const [i,kind] of delayed){
+  if(stage.get(i)!==j)continue;
+  const slot='window.__tideBank['+i+']';
+  start+=slot+'='+(kind==='music'?'new Promise(r=>window.__tideAudio=r)':kind)+';';
+  part(i,kind==='music'?'window.__tideAudio('+bank[i]+')':'Object.assign('+slot+','+bank[i]+')',late);
+ }
+ if(j<batches.length)late.push(tag('window.__tideOpen['+j+']();'));
 }
 const load=site?`
  if(window.__tideHD){
@@ -110,7 +173,7 @@ const load=site?`
     window.__tideBank[i]=URL.createObjectURL(hd.slice(a,b,'image/webp'));
   delete window.__tideHD;
  }`:'';
-const run='/*! Three.js r160\n'+license+'\n'+notices+'*/\n(async()=>{'+load+'\n'+script+'\n await window.__tideAssets;delete window.__tideStep;delete window.__tideBank;delete window.__tideAudio;delete window.__tideFinish;})();';
+const run='/*! Three.js r160\n'+license+'\n'+notices+'*/\n(async()=>{'+load+'\n'+script+'\n await window.__tideAssets;delete window.__tideStep;delete window.__tideBank;delete window.__tideAudio;delete window.__tideFinish;delete window.__tideStages;delete window.__tideOpen;})();';
 const data=base.replace('<!--BUNDLE-->',()=>tag(start)+early.join('')+tag(run)+late.join('')+tag('window.__tideFinish();'));
 const custom=process.argv.find(p=>p.startsWith('--out='));
 const name=custom?custom.slice(6):'test.html';

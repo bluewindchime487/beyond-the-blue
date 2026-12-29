@@ -38,7 +38,7 @@ export function layerTree(o,layer){o.traverse(x=>x.layers.set(layer));return o;}
 // A static mesh writer. A region has one draw call per material. Coordinates use metres.
 let marking=false;
 export function markWood(status){marking=!!status}
-export class Batch{
+export class Blocks{
  constructor(){this.chip=marking?[]:null;this.p=[];this.c=[];this.n=[];this.i=[];this.st=[]}
  add(p,n,c,ao=1){
   if(!c?.isColor){
@@ -104,6 +104,8 @@ export class Batch{
    p=l;q=h;
   }return this;
  }
+}
+export class Batch extends Blocks{
  geo(){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
@@ -134,7 +136,7 @@ export class Region{
   if(low?.length&&obj.geometry.index&&low.length<obj.geometry.index.count){
     const near=obj.geometry,far=new T.BufferGeometry();
     for(const [k,v] of Object.entries(near.attributes))far.setAttribute(k,v);
-    far.setIndex(low);
+    far.setIndex(ArrayBuffer.isView(low)?new T.BufferAttribute(low,1):low);
     if(!near.boundingSphere)near.computeBoundingSphere();
     far.boundingBox=near.boundingBox;far.boundingSphere=near.boundingSphere;
     item.tier={near,far,box:b,range:reflect?9:6.5};

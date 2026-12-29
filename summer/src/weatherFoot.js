@@ -1,3 +1,4 @@
+import {wetStone} from './landform.js';
 import * as T from 'three';
 import {V,rng,tau} from './core.js';
 
@@ -104,6 +105,7 @@ const crownFragment=lighting+`
    vec3 water=mix(vec3(.014,.088,.136),vec3(.013,.227,.376),day);
    vec3 c=mix(water,back,.473)+pearl*(shine*(.413+.789*wriggle)+1.79*shimmer+.25*pow(veins,4.));
    float alpha=shape.w*(.244+.267*fresnel+.386*edge+.084*band+.338*shimmer);
+   c+=vec3(.014,.791,1.96)*(1.-shape.z)*(1.-smoothstep(.02,.46,day))*(.053+.54*edge+.43*band+.371*veins);
    alpha*=.64+.56*smoothstep(.07,.92,veins);
    gl_FragColor=vec4(c,min(1.,alpha));
  }`;
@@ -158,6 +160,7 @@ const beadFragment=lighting+`
    float edge=smoothstep(.24,.94,rr);
    vec3 color=ice(),bent=sky(wPos,delta*.052);
    vec3 c=.461*bent+color*(.167+.671*edge+2.638*spark+1.52*lens+.24*N.y);
+   c+=vec3(.122,1.056,1.903)*(1.-shape.z)*(1.-smoothstep(.02,.46,day))*(.182+edge+.614*spark);
    float alpha=min(1.,.386+.539*edge+.66*spark+.419*lens)*shape.w;
    gl_FragColor=vec4(c,alpha*(1.-smoothstep(.862,1.,rr)));
  }`;
@@ -191,7 +194,7 @@ function spray(){
 }
 // The gallery has a planar mirror of its own. Reuse its moving reflections
 // and replace the single luminous ring while there are footsteps to trace.
-function gallery(floor,u){
+function gallery(floor,u,variants){
  const regular=floor.material;
  const spiral=`
    vec2 pulse=vec2(0.);
@@ -222,6 +225,7 @@ function gallery(floor,u){
  const wet=new T.ShaderMaterial({uniforms:{...regular.uniforms,wxMarkCount:u.wxMarkCount,wxMarks:u.wxMarks},
    vertexShader:regular.vertexShader,fragmentShader:frag});
  wet.name='天光的河 · 涟漪';
+ variants.push(new T.Mesh(floor.geometry,wet));
  return active=>{
    if(active)floor.material=wet;
    else if(floor.material===wet)floor.material=regular;
@@ -234,7 +238,7 @@ export function makeFoot(scene,pass){
  u.wxMarks={value:Array.from({length:5},()=>new T.Vector4())};
  u.wxHeading={value:Array.from({length:5},()=>new T.Vector4())};
  u.wxMarkCount={value:0};
- const wetGallery=gallery(scene.userData.wetfloor,u);
+ const wetGallery=gallery(scene.userData.wetfloor,u,pass.variants);
  function batch(name,geom,vert,frag,order){
    geom.setAttribute('slot',new T.InstancedBufferAttribute(new Float32Array([0,1,2,3,4]),1));
    const mat=new T.ShaderMaterial({uniforms:u,vertexShader:motion+contact+vert,
@@ -250,7 +254,7 @@ export function makeFoot(scene,pass){
  const footfalls=[],heading=V();
  function land(s){
    const p=s.stepPoint,gate=p.y>5;
-   if(gate&&(Math.abs(p.x-120)>24.265||Math.abs(p.z+1.528)>2.471))return;
+   if(gate&&!wetStone(p.x,p.z))return;
    if(!gate&&p.y>.085)return;
    const previous=footfalls[0],dt=s.lastStep-(previous?.time??-10);
    const d=previous?Math.hypot(p.x-previous.x,p.z-previous.z):9;
@@ -267,9 +271,10 @@ export function makeFoot(scene,pass){
    if(footfalls.length>5)footfalls.pop();
  }
  return function feet(s){
-   const fresh=s.splashTime<1.26&&s.stepPoint&&Number.isFinite(s.lastStep)&&
+   const linger=s.solar>1.41?1.94:1.26;
+   const fresh=s.splashTime<linger&&s.stepPoint&&Number.isFinite(s.lastStep)&&
      Math.abs(s.time-s.lastStep-s.splashTime)<.022;
-   if(s.mode!=='walk'||s.dive||!(s.splashTime<1.26)){
+   if(s.mode!=='walk'||s.dive||!(s.splashTime<linger)){
      footfalls.length=0;last=-Infinity;
    }else if(fresh&&last!==s.lastStep){
      last=s.lastStep;land(s);
@@ -278,7 +283,7 @@ export function makeFoot(scene,pass){
    const cam=s.camera.position;
    for(let i=0;i<footfalls.length;i++){
      const q=footfalls[i],age=s.time-q.time;
-     if(age>1.26||age<0||Math.abs(q.x-cam.x)>10||Math.abs(q.z-cam.z)>10){
+     if(age>linger||age<0||Math.abs(q.x-cam.x)>10||Math.abs(q.z-cam.z)>10){
        footfalls.length=i;break;
      }
      if(q.amp>0)u.wxSteps.value[n++].set(q.X,q.Z,age,q.amp);

@@ -1,3 +1,4 @@
+import {printing} from './atlas.js';
 import {tau,canvasTex,rng} from './core.js';
 
 // All the cloth panels, boxes, bottle labels, paper tags and fans share one
@@ -104,8 +105,11 @@ function icon(g,j,x,y,r){
  g.restore();
 }
 export function paperPrints(){
- const keys={},random=rng(468);
- const map=canvasTex(2048,2048,(g,w,h)=>{
+ const {tex:map,areas:keys}=printing('festival',2048,2048,paintFestival);
+ return {map,keys};
+}
+export function paintFestival(g,w,h){
+   const keys={},random=rng(468);
    function paint(key,x,y,width,height,fn){
      const pad=5;
      keys[key]=[x+pad,y+pad,width-pad*2,height-pad*2];
@@ -233,9 +237,7 @@ export function paperPrints(){
      g.fillRect(w*random(),h*random(),.23+random()*4,.24+.82*random());
    }
    g.globalAlpha=1;
- });
- map.anisotropy=8;
- return {map,keys};
+   return keys;
 }
 
 export function shadePrint(){

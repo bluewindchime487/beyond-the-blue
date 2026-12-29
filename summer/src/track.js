@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {V,col,paint,noise,fbm,Batch,UP,rng,standard,mod,mix,sat,tau,rad,ramp} from './core.js';
+import {V,noise,fbm,Blocks as Batch,UP,rng,standard,mod,mix} from './core.js';
+import {tile,meshBuffer,mount} from './tiles.js';
 import {cableBundle,cableFinish} from './utilityCable.js';
 // The line is sampled by arclength. The floor, rails, cars and both camera rigs share one coordinate system.
 export const RAIL=6.4, SPAN=896, CAR=16.4;
@@ -101,15 +102,10 @@ function telephoneDepth(){
  };
  return m;
 }
-export function buildBridge(scene,region,line,ground) {
+export function bridgePlan(line,ground) {
+ const chunks=[],wiring=[];
  const {gap,count,pier,frame}=line,random=rng(42685);
  const iron=0x406375,rail=0x596271,blue=0x397c87,edge=0xb2d9cd,salt=0xdfd9c1,smoke=0x83979d;
- const fabric=coastalMaterial(),fine=standard(),twoside=standard({side:T.DoubleSide});
- // One transparent pass per connected stretch of poles. The village and
- // bridge use the same scene-local ink and day/night uniforms.
- const ink=ground.cableInk??=cableFinish(),shadow=telephoneDepth();
- const telephone=new T.Group();telephone.name='Bridge telephone';
- scene.add(telephone);
  const poles=s=>{
    const p=line.at(s);
    return !(p.x>77&&p.x<188&&p.z<18)&&line.stops.some(k=>{const e=Math.abs(line.delta(s,k.s));return e>36&&e<140});
@@ -218,25 +214,46 @@ export function buildBridge(scene,region,line,ground) {
    if(poles(s)){
     const o=pos.v(2.33,-.38),hi=5.35+.53*random(),t=pos.v(2.33,5.65);
     a.pole(o,t,.118,.076,0x705751,7);
-    coast.pole(o,t,.118,.076,0x705751,4);
-    coast.box(v(2.33,5.2),1.44,.09,.16,0x4f514f,x,UP,z);
+    // Keep thin telegraph poles attached to their bracket even at grazing
+    // angles, instead of leaving single floating pixels over the horizon.
+    coast.pole(o,t,.126,.082,0x827871,5);
+    coast.box(v(2.33,5.2),1.44,.12,.163,0x677878,x,UP,z);
+    coast.box(v(2.13,-.51),1.12,.24,1.12,smoke,x,UP,z);
+    coast.bar(v(1.58,-1.31),v(2.4,-.578),.128,.191,blue);
+    a.bar(v(1.56,-1.34),v(2.41,-.586),.153,.197,blue);
     box(2.13,-.51,1.12,.24,1.12,smoke);
     box(2.33,5.2,1.44,.09,.16,0x4f514f);
     const next=poles(s+gap)?frame(s+gap):null;
-    if(next)stretch??=cableBundle();
+    if(next)stretch??=[];
     for(let off of [1.918,2.81]){
      b.pole(v(off,5.25),v(off,5.49),.076,.095,0xc4e0d6,7);
-     if(next)stretch.span(v(off,5.46),next.v(off,5.46),.35,.0125,'rail');
+     if(next)stretch.push([v(off,5.46).toArray(),next.v(off,5.46).toArray()]);
     }
     if(!next&&stretch){
-     stretch.draw(telephone,{region},ink);
+     wiring.push(stretch);
      stretch=null;
     }
    }
   }
-  region.add(a.send(scene,fabric),1550,-1,true,{far:coast.geo(),cpu:26,auto:128});
-  region.add(b.send(scene,fine,true,true),182,-1,false,{cpu:17,auto:102});
-  region.add(h.send(scene,twoside,false,true),44,-1,false,{cpu:6,auto:30});
+  chunks.push([tile(a),tile(b),tile(h),tile(coast)]);
+ }
+ return {chunks,wiring};
+}
+export function buildBridge(scene,region,line,ground,ready){
+ const fabric=coastalMaterial(),fine=standard(),twoside=standard({side:T.DoubleSide});
+ const ink=ground.cableInk??=cableFinish(),shadow=telephoneDepth();
+ const telephone=new T.Group();telephone.name='Bridge telephone';
+ scene.add(telephone);
+ const {chunks,wiring}=ready??bridgePlan(line,ground);
+ for(const [a,b,h,coast] of chunks){
+  region.add(mount(scene,a,fabric),1550,-1,true,{far:meshBuffer(coast),cpu:26,auto:128});
+  region.add(mount(scene,b,fine),182,-1,false,{cpu:17,auto:102});
+  region.add(mount(scene,h,twoside,false,true),44,-1,false,{cpu:6,auto:30});
+ }
+ for(const run of wiring){
+  const stretch=cableBundle();
+  for(const [a,b] of run)stretch.span(V(...a),V(...b),.35,.0125,'rail');
+  stretch.draw(telephone,{region},ink);
  }
  for(const mesh of telephone.children){
    mesh.name='Bridge · telephone pair';

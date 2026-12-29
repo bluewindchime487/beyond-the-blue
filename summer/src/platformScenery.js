@@ -1,8 +1,7 @@
-import * as T from 'three'
-import {Batch, V,UP,paint,tau} from './core.js'
+import {V,paint,tau} from './core.js'
 const blue=0x24677a,navy=0x224559,gold=0xe8b05f,cream=0xfbf1c8,oak=0xb97748,iron=0x374d56
 export function stationClock(k,x,y,z){
- const {main,fine,sign,anim,root,mat}=k
+ const {main,fine,sign,clocks}=k
  // Twin faces with independent minute hand and seconds sweep.
  main.box(V(x,y+.543,z),.049,.546,.065,iron)
  main.pole(V(x,y,z-.112),V(x,y,z+.112),.307,.307,navy,40)
@@ -11,19 +10,7 @@ export function stationClock(k,x,y,z){
   fine.pole(p(.107),p(.124),.298,.289,gold,36)
   fine.pole(p(.123),p(.132),.276,.281,iron,36)
   sign('clock',x,y,z+side*.134,.555,.555,side===1?'z':'Z')
-  for(let j=0;j<3;j++){
-   const b=new Batch()
-   b.box(V(0,[.059,.083,.071][j],0),[.019,.012,.005][j],[.142,.199,.268][j],.004,j===2?0xd64e27:0x173043)
-   if(!j)b.pole(V(0,0,-.006),V(0,0,.006),.016,.016,0xbd8135,14)
-   const hand=b.send(root,mat.hands,false,false)
-   hand.matrixAutoUpdate=true
-   hand.position.copy(p(.138+.006*j));hand.layers.set(1)
-   anim.push(s=>{
-    const e=s.time+10*3600+11*60+36
-    hand.rotation.z=-side*e*tau/[43200,3600,60][j]
-    hand.visible=k.near.visible
-   })
-  }
+  clocks.push([x,y,z,side])
  }
 }
 export function hangingLights(k,z,x,h){

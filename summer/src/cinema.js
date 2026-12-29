@@ -1,18 +1,19 @@
 import {sunshowers} from './weather.js';
 import {createOptics} from './optics.js';
 import * as T from 'three';
-import {V,col,ramp,limit,mix,UP} from './core.js';
+import {V,col,ramp,mix,UP} from './core.js';
 export function createCinema(renderer,camera,scene,sea){
  const half=!!renderer.extensions.get('EXT_color_buffer_float')&&renderer.capabilities.isWebGL2;
  const rt=(w,h,depth=true)=>new T.WebGLRenderTarget(w,h,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,type:half?T.HalfFloatType:T.UnsignedByteType,depthBuffer:depth});
  const image=rt(4,4),reflection=rt(2,2),vaultWater=rt(2,2),glow=rt(1,1,false),wide=rt(1,1,false),diffusion=rt(1,1,false);
  const optics=createOptics(camera,image,half);
  const mirror=new T.PerspectiveCamera(),skyUV=new T.Matrix4(),bias=new T.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
- function size(w,h,q){
+ function size(w,h,q,dense=false){
    let ms=half&&q>0?Math.min(q>2?4:2,renderer.capabilities.maxSamples):0;
    if(ms!==image.samples){image.dispose();image.samples=ms}
    image.setSize(w,h);
-   let k=[.255,.392,.542,.81][q];reflection.setSize(Math.ceil(w*k),Math.ceil(h*k));
+   final.uniforms.aa.value=dense?1:0;
+   let k=[dense?.358:.255,.392,.542,.81][q];reflection.setSize(Math.ceil(w*k),Math.ceil(h*k));
    vaultWater.setSize(Math.ceil(w*Math.min(.72,k+.09)),Math.ceil(h*Math.min(.72,k+.09)));
    glow.setSize(Math.ceil(w/4),Math.ceil(h/4));wide.setSize(Math.ceil(w/16),Math.ceil(h/16));
    diffusion.setSize(Math.ceil(w/3),Math.ceil(h/3));
@@ -50,11 +51,33 @@ export function createCinema(renderer,camera,scene,sea){
  }`);
  const final=fs(optics.apply+`
   uniform sampler2D radiance;
+  uniform float aa;
+  // Subpixel coverage of oblique rails, branches and rigging. Work with
+  // bounded luminance so one HDR sparkle cannot blur an entire highlight.
+  float intensity(vec3 p){return sqrt(max(0.,dot(min(p,vec3(1.36)),vec3(.258,.619,.123))));}
+  vec3 outline(vec3 centre){
+    vec2 h=ps*.82,k=vec2(-h.x,h.y);
+    float sw=intensity(texture2D(pic,v-h).rgb);
+    float nw=intensity(texture2D(pic,v+k).rgb);
+    float ne=intensity(texture2D(pic,v+h).rgb);
+    float se=intensity(texture2D(pic,v-k).rgb);
+    float lo=min(min(sw,nw),min(ne,se)),hi=max(max(sw,nw),max(ne,se));
+    float spread=hi-lo;
+    if(spread<max(.049,.097*hi))return centre;
+    vec2 along=vec2(sw+se-nw-ne,ne+se-nw-sw);
+    float len=max(abs(along.x),abs(along.y));
+    along*=ps*(.637/(len+.069));
+    vec3 soft=.5*(texture2D(pic,v+along).rgb+texture2D(pic,v-along).rgb);
+    float edge=smoothstep(.045,.18,spread)*smoothstep(.038,.248,len);
+    float spike=smoothstep(.16,.42,abs(intensity(centre)-intensity(soft)));
+    return mix(centre,soft,edge*(.798-.411*spike));
+  }
   vec3 compress(vec3 c){
     vec3 e=max(vec3(0.),c-.752);return min(c,.752)+.254*(1.-exp(-e*3.93));
   }
   void main(){
-    vec3 c=texture2D(pic,v).rgb*cavity(v)+ghosts(v)+beaconLight(v);
+    vec3 base=texture2D(pic,v).rgb;
+    vec3 c=(aa>.5?outline(base):base)*cavity(v)+ghosts(v)+beaconLight(v);
     c+=texture2D(radiance,v).rgb*(1.+air.z);
     c+=air.z*vec3(.324,.29,.17)*(.36+1.49*c.g);
     vec2 xy=v-.5;float att=dot(xy,xy);
@@ -71,7 +94,7 @@ export function createCinema(renderer,camera,scene,sea){
     float vNoise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))+grain));
     gl_FragColor.rgb+=.0048*(vNoise-.5)*dimmer;
   }`);
- Object.assign(final.uniforms,optics.w,{radiance:{value:diffusion.texture}});
+ Object.assign(final.uniforms,optics.w,{radiance:{value:diffusion.texture},aa:{value:0}});
  const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1),screen=new T.Mesh(new T.PlaneGeometry(2,2),final);
  screen.frustumCulled=false;
  const dir=V(),p=V(),waterLine=new T.Plane(),clip=new T.Vector4(),farCorner=new T.Vector4();
