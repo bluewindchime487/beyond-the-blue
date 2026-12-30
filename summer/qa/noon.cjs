@@ -16,6 +16,32 @@ check(async({page,hold,jump,tick,key,assert,report})=>{
    fs.writeFileSync('qa/'+id+'-'+tag+'.jpg',Buffer.from(data.buf,'base64'));report.shots.push(tag);
  };
  await capture('perch');
+ // Keep foreground polypores away from the cicada and its first wingbeat.
+ // Test the actual vertices and projection used for the journal visit.
+ const clearance=await page.evaluate(()=>{
+   const {app}=ART,eye=app.camera,probe=eye.position.clone();
+   let caps=0,blocking=0,leaves=0;
+   app.scene.traverse(o=>{
+      const a=o.geometry?.attributes;
+      if(!a?.grain||!o.name.startsWith('常绿林'))return;
+      const p=a.position.array,t=a.grain.array;
+      for(let i=0;i<a.position.count;i++){
+         const species=t[i*2];
+         if(species<0)caps++;
+         if(species!==-1&&species!==1)continue;
+         probe.fromArray(p,i*3).applyMatrix4(o.matrixWorld);
+         if(probe.distanceToSquared(eye.position)>1.75)continue;
+         probe.project(eye);
+         if(probe.z<0||probe.z>1||Math.abs(probe.x)>1||Math.abs(probe.y)>1)continue;
+         if(species<0)blocking++;
+         else leaves++;
+      }
+   });
+   return {blocking,caps,leaves};
+ });
+ report.clearance=clearance;console.log('perch geometry',clearance);
+ assert(clearance.caps>0&&clearance.leaves>0);
+ assert.equal(clearance.blocking,0,'A shelf fungus crosses the close-up');
  await capture('eye',[-4.156,21.072,-68.091,-4.369,21.021,-68.3764,31]);
  await capture('profile',[-3.972,21.026,-68.29,-4.369,21.028,-68.3764,34]);
  await capture('sap',[-4.039,20.954,-68.091,-4.369,20.983,-68.3764,31]);

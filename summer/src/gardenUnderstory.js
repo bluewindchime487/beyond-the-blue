@@ -103,11 +103,20 @@ void main(){
     float vein=1.-smoothstep(.017,.062+fwidth(lateral),lateral);
     c*=.681+.441*v+.086*sign(side)+.091*x;
     if(species<1.5&&dot(V,V)<13.){
-      float r=fract(sin(dot(floor(point*646.),vec3(6.11,78.233,15.987)))*4793.633);
-      float stem=1.-smoothstep(.022,.24,lateral);
-      c*=.897+.33*r+.217*stem+.093*sin(124.*x+v*36.);
-      c+=vec3(.029,.036,.003)*smoothstep(.0,.79,v)*stem;
-      N=normalize(N+vec3(.163*(r-.54),.074*sin(39.*v),.28*stem));
+      // Veins follow local blade coordinates even in a gust. The smallest
+      // branches fade as they reach one pixel, keeping leaf motion quiet.
+      float nearLeaf=1.-smoothstep(4.,13.,dot(V,V));
+      float r=fract(sin(dot(floor(chart*vec2(97.,204.)),vec2(6.11,78.233)))*4793.633);
+      float aa=max(fwidth(v)*2.,fwidth(x));
+      float stem=1.-smoothstep(.022,.19,lateral);
+      float cells=abs(fract(x*4.97+v*16.48+lateral*1.223+.11*sin(v*31.))-.5);
+      float branch=(1.-smoothstep(.02,.067+aa*4.,cells))*(1.-smoothstep(.006,.033,aa));
+      float rim=1.-smoothstep(.0,.038+aa,cut);
+      float fine=(r-.5)*(1.-smoothstep(.004,.024,aa));
+      float shade=.93+.27*fine+.192*stem+.165*branch+.068*sin(v*51.+x*13.2);
+      c*=mix(1.,shade,nearLeaf);
+      c+=vec3(.23,.275,.028)*nearLeaf*(.29*rim+.17*stem+.128*branch+.13*spine);
+      N=normalize(N+nearLeaf*vec3(.14*fine,.083*sin(39.*v),.16*stem));
     }
     c+=vec3(.142,.131,.028)*(.887*spine+.361*vein)*(1.-smoothstep(.034,.168,fwidth(x)));
   }
@@ -126,6 +135,12 @@ void main(){
   vec3 rgb=lightSheet(c,N,normalize(V),mask,.053,.39+rainfall);
   float forest=smoothstep(-120.,-101.,point.z)*(1.-smoothstep(-59.,-46.,point.z));
   rgb*=mix(vec3(1.),mix(vec3(.386,.641,.789),vec3(1.14,1.12,.94),mask),forest);
+  if(species>.5&&species<1.5&&dot(V,V)<8.){
+    vec3 d=point-vec3(-4.369,21.029,-68.3764);
+    float opening=(1.-smoothstep(.19,.7,length(d)))*skyDay;
+    float fleck=smoothstep(.04,.81,sin(d.x*17.+d.y*14.)*cos(8.*d.z-5.*d.y+.24*sin(now)));
+    rgb+=opening*(.145+.71*fleck)*c*vec3(1.35,.937,.34);
+  }
   float haze=length(V)*mist;
   gl_FragColor=vec4(mix(fogTint,rgb,exp(-haze*haze)),a);
   #include <colorspace_fragment>

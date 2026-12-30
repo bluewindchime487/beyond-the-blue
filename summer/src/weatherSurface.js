@@ -52,7 +52,7 @@ const refraction=shower+`
    float life=smoothstep(.0,.034,age)*(1.-smoothstep(.052,.441,age));
    return ringAt(d,R,aa,amp*life*(width/aa));
  }
- float livingLight=0.;
+ float livingLight=0.,blueCrest=0.;
  vec3 shoeWake(vec2 p,float footprint,vec2 eddy,float froth){
    vec3 wave=vec3(0.);
    for(int i=0;i<5;i++){
@@ -73,13 +73,19 @@ const refraction=shower+`
        float tail=exp2(-.32*rr)*smoothstep(-.21,.51,-front);
        float life=(1.-smoothstep(.03,1.921,age))*smoothstep(.0,.079,age);
        float lobe=.18+.82*smoothstep(-.41,.672,eddy.x-.24*eddy.y+.763*froth);
-       livingLight+=(.86*rip+.411*roll+.51*tail)*life*lobe;
+       livingLight+=(.746*rip+.369*roll+.279*tail)*life*lobe;
      }
      if(rr>2.8||age>=1.26)continue;
      float life=(1.-smoothstep(.019,1.26,age))*stepAt.w*smoothstep(.0,.034,age);
      float radius=.064+age*(1.52-.399*age);
      float w=.012+.011*age+.271*footprint;
      vec3 first=ringAt(offset,radius,w,.81*life);
+     // The breaking edge excites a second, finer population than the
+     // broad blue wave. Its light travels with the footfall in world space.
+     if(day<.46){
+       float band=(sqrt(rr)-radius+.023*eddy.x)/(w*4.+.018);
+       blueCrest+=exp2(-1.36*band*band)*life*(.49+.81*froth);
+     }
      vec3 returnWave=ringAt(offset-.009*eddy,radius-.108-.102*age,w*.826,.39*life*smoothstep(.041,.163,age));
      float area=smoothstep(.0,.036,.051-rr+age*.32)*(1.-smoothstep(.074,.323,age));
      wave.xy+=.051*eddy*area*life;
@@ -107,19 +113,22 @@ const glint=`
  vec3 wxCaustic=mix(vec3(.084,.264,.413),vec3(.69,1.,1.18),day);
  wxCaustic=mix(wxCaustic,vec3(1.021,.657,.365),gold);
  sea+=wxCaustic*wxLens.z*(.577-.195*shade);
- if(day<.46&&livingLight>.0003){
+ if(day<.46&&livingLight+blueCrest>.0003){
     float blue=1.-smoothstep(.03,.46,day);
-    vec2 drift=p+.024*vec2(sin(.751*t),cos(t*.55))+.019*f.xy+.031*g.xy;
-    vec2 cells=drift*vec2(11.93,12.27)*axis;
+    vec2 drift=p+.024*vec2(sin(.751*t),cos(t*.55))+.009*f.xy+.011*g.xy;
+    vec2 cells=drift*vec2(16.44,15.81)*axis;
     vec4 seed=site(floor(cells));
     vec2 offset=fract(cells)-(.193+.614*seed.xy);
-    float width=max(.107,.087+3.621*footprint);
+    float width=max(.071,.091*seed.w+4.8*footprint);
     float blink=.627+.373*sin(33.21*seed.w+t*(3.436+seed.z*4.22));
-    float glitter=exp2(-1.521*dot(offset,offset)/(width*width))*smoothstep(.42,.87,seed.z)*blink;
-    float lum=livingLight/(.937+.41*livingLight);
+    float radial=dot(offset,offset)/(width*width);
+    float glitter=(exp2(-1.613*radial)+.043*exp2(-.24*radial))*smoothstep(.21,.83,seed.z)*blink;
+    float lum=livingLight/(1.49+.79*livingLight);
     vec3 turquoise=mix(vec3(.021,.257,1.174),vec3(.031,.727,.936),clamp(.53+.53*a.z+.471*b.x,.0,1.));
     sea+=blue*lum*(turquoise*(.743+.33*closeWater)+vec3(.296,1.911,2.986)*wxLens.z);
-    sea+=vec3(.561,2.471,3.831)*glitter*blue*min(1.,1.611*livingLight)*closeWater;
+    vec3 crest=vec3(.041,.619,1.42)*blueCrest*(.57+.43*c.x);
+    float spark=min(1.,.827*livingLight+2.313*blueCrest);
+    sea+=blue*closeWater*(crest+vec3(1.72,4.41,5.03)*glitter*spark);
  }
 `;
 

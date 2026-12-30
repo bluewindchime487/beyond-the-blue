@@ -11,26 +11,31 @@ export function thicket(bank,seed,label){
    g.add(p,N,c,light);g.st.push(x,t);
    root.push(anchor.x,anchor.y,anchor.z);tissue.push(kind,flex);return k;
  }
+ const byCicada=p=>Math.abs(p.y-21.029)<1.08&&Math.abs(p.z+68.3764)<1.08&&Math.abs(p.x+4.369)<1.08;
  function stem(path,w,c,pivot=path[0],flex=0){
    const n=path.length-1,W=V(),N=V();
+   const close=byCicada(path[n])||byCicada(path[0]),sides=close?7:3;
    // Thinner tendrils are subpixel at this distance. Bridge their
    // neighbouring pairs on thicker stalks with the same shaded vertices.
    if(w>.009){
     const zero=g.p.length/3;
     for(let i=0;i<n;i+=3){
-     const a=zero+3*i,b=zero+3*Math.min(i+3,n);
-     for(let u=0;u<3;u++){const v=(u+1)%3;reduced.push(a+u,b+u,b+v,b+v,a+v,a+u)}
+     const a=zero+sides*i,b=zero+sides*Math.min(i+3,n);
+     for(let j=0;j<3;j++){
+       const u=Math.floor(j*sides/3),v=Math.floor((j+1)%3*sides/3);
+       reduced.push(a+u,b+u,b+v,b+v,a+v,a+u);
+     }
     }
    }
    for(let j=0;j<=n;j++){
      let tangent=V().subVectors(path[Math.min(j+1,n)],path[Math.max(j-1,0)]).normalize();
      W.crossVectors(tangent,Math.abs(tangent.x)<.93?V(1):V(0,0,1)).normalize();
      N.crossVectors(W,tangent);let start=g.p.length/3;
-     for(let f=0;f<3;f++){
-       const a=tau*f/3;
+     for(let f=0;f<sides;f++){
+       const a=tau*f/sides;
        let out=W.clone().multiplyScalar(Math.cos(a)).addScaledVector(N,Math.sin(a));
-       add(path[j].clone().addScaledVector(out,w*(1.-.615*j/n)),out,c,0,0,pivot,0,flex*j/n);
-       if(j){let b=start+f,e=start+(f+1)%3;g.i.push(b-3,b,e,e,e-3,b-3)}
+       add(path[j].clone().addScaledVector(out,w*(1.-.615*j/n)),out,c,0,0,pivot,0,flex*j/n,close?1.18+.452*Math.sin(3*a+j*.173):1);
+       if(j){let b=start+f,e=start+(f+1)%sides;g.i.push(b-sides,b,e,e,e-sides,b-sides)}
      }
    }
  }
@@ -39,6 +44,34 @@ export function thicket(bank,seed,label){
    const W=V().crossVectors(L,axis).normalize();
    const N=V().crossVectors(W,L).normalize();
    const bend=.071+.174*r(),pitch=r()-.5;
+   // A close look at the cicada puts individual leaves within a metre of
+   // the lens. Fold the two lobes around a rib and grow the blade out of a
+   // short petiole, keeping the same wind phase and the same draw call.
+   if(kind===1&&byCicada(p)){
+     const knee=p.clone().addScaledVector(L,.052*length).addScaledVector(N,.018*length);
+     const base=p.clone().addScaledVector(L,.127*length).addScaledVector(N,.034*length);
+     stem([p,knee,base],.011*length,0x938f38,pivot,0);
+     const b=g.p.length/3;
+     const levels=[0,.082,.16,.236,.32,.384,.48,.557,.643,.732,.836,.926,1];
+     for(let i=0;i<levels.length;i++){
+       const v=levels[i],u=v*.873;
+       const span=.025+4.18*v*(1-v)+.343*Math.exp(-((v-.238)**2)*111)+.135*Math.exp(-((v-.618)**2)*147);
+       for(let j=-2;j<=2;j++){
+          const x=span*j*.5;
+          const arch=.075*Math.sin(Math.PI*v)-bend*u*u-.061*Math.abs(x)+.041*x*x+.13*x*v*pitch+
+            .0083*x*x*Math.sin(23*v+pitch*8)+.0097*x*Math.sin(11*v);
+          const point=base.clone().addScaledVector(L,length*(u-.048*x*x*(1-v)))
+           .addScaledVector(W,width*(x+.43*pitch*u*u))
+           .addScaledVector(N,length*arch);
+          const n=N.clone().addScaledVector(W,.226*Math.sign(x)-.178*x-.46*v*pitch)
+           .addScaledVector(L,.378*v-.165*Math.cos(Math.PI*v)+.076*x*x*Math.cos(v*23)).normalize();
+          const k=add(point,n,color,x,v,pivot,kind,rootFlex+flex*v,.61+.375*v+.07*x);
+          if(i&&j!==-2)g.i.push(k-6,k-5,k-1,k-1,k-5,k);
+       }
+     }
+     reduced.push(b+2,b+20,b+24,b+24,b+20,b+62);
+     return;
+   }
    const pt=(x,t,crest)=>{
      const v=p.clone().addScaledVector(L,length*t)
        .addScaledVector(W,width*(x+.47*t*t*pitch))
@@ -88,7 +121,17 @@ export function thicket(bank,seed,label){
    }
  }
  function liana(path,size,light=1){
-   stem(path,.013*size,0x6d6737);
+   // Bend the twin runners outwards around the resin scar.
+   const twig=path.some(byCicada);
+   if(twig)for(const q of path)if(byCicada(q)){
+     const x=q.x+4.369,y=q.y-21.029,z=q.z+68.3764;
+     const u=.7664*x-.6423*z,f=ramp(.682,.251,Math.hypot(x,z))*ramp(.757,.221,Math.abs(y));
+     const shift=f*(Math.sign(u)*.053+.011*Math.sin(17*y));
+     const push=f*(.022-.44*shift*Math.sign(u)*Math.abs(u)+.006*Math.sin(13*y));
+     q.x+=.7664*shift+.6423*push;
+     q.z+=.7664*push-.6423*shift;
+   }
+   stem(path,(twig?.0084:.013)*size,twig?0x997839:0x6d6737);
    for(let j=0;j<path.length-1;j++){
       const p=path[j],p1=path[j+1];
       let t=j/(path.length-1);
@@ -100,6 +143,16 @@ export function thicket(bank,seed,label){
         let length=(.135+.174*r())*size*(1.-.27*t);
         let width=length*(.33+.133*r());
         const color=ivy[Math.floor(r()*ivy.length)].clone().multiplyScalar(light*(.813+.47*r()));
+        if(twig&&byCicada(o)){
+           const tan=(o.x+4.369)*.7664-(o.z+68.3764)*.6423;
+           const forward=L.x*.6423+L.z*.7664;
+           if(forward<.12){
+             L.addScaledVector(V(.6423,0,.7664),.21-forward);
+             N.addScaledVector(V(.6423,0,.7664),.61-forward);
+           }
+           const inward=(L.x*.7664-L.z*.6423)*Math.sign(tan)<0;
+           if(inward&&Math.abs(tan)<.23&&Math.abs(o.y-21.029)<.32){length*=.672;width*=.551}
+        }
         leaf(o,L,N,length,width,color,1,.274+.28*t);
       }
    }
@@ -323,7 +376,7 @@ export function woodland(ctx,site,trees,hooks){
       const w=.113+.176*caps();
       // Keep the sunny strip clear of shelves and maintain the same random
       // sequence for the other trees. The cicada needs room to take off.
-      if(Math.hypot(p.x+4.3933,p.z+68.3555)<w+.31&&Math.abs(p.y-20.92)<.307)continue;
+      if(Math.hypot(p.x+4.369,p.z+68.3764)<w+.48&&Math.abs(p.y-21.029)<.606)continue;
       b.bracket(p,rad,w,j);
    }
  }
